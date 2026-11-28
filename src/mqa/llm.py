@@ -1,0 +1,255 @@
+"""Provider-agnostic LLM client that turns a screen into one structured Action."""
+from __future__ import annotations
+
+import base64
+import json
+import logging
+import re
+from dataclasses import dataclass
+from typing import Literal, Optional, Protocol
+
+from pydantic import BaseModel, ValidationError, model_validator
+
+from .config import Settings
+
+log = logging.getLogger("mqa.llm")
+
+ActionType = Literal["tap", "type", "swipe", "back", "wait", "done", "fail"]
+
+
+class Action(BaseModel):
+    type: ActionType
+    element_index: Optional[int] = None
+    x: Optional[float] = None
+    y: Optional[float] = None
+    text: Optional[str] = None
+    direction: Optional[Literal["up", "down", "left", "right"]] = None
+    submit: bool = False          # type: press Enter after typing
+    reason: str = ""
+    verdict: Optional[str] = None  # done / fail: final message
+
+    @model_validator(mode="after")
+    def _check(self) -> "Action":
+        has_xy = self.x is not None and self.y is not None
+        if self.type == "tap" and self.element_index is None and not has_xy:
+            raise ValueError("tap needs element_index or x and y")
+        if self.type == "type" and self.text is None:
+            raise ValueError("type needs text")
+        if self.type == "swipe" and self.direction is None:
+            raise ValueError("swipe needs direction (up/down/left/right)")
+        if self.type in ("done", "fail") and not (self.verdict or self.reason):
+            raise ValueError(f"{self.type} needs a verdict message")
+        return self
+
+
+@dataclass
+class Usage:
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: float = 0.0
+
+    def add(self, other: "Usage") -> None:
+        self.input_tokens += other.input_tokens
+        self.output_tokens += other.output_tokens
+        self.cost_usd += other.cost_usd
+
+    @property
+    def total_tokens(self) -> int:
+        return self.input_tokens + self.output_tokens
+
+
+@dataclass
+class Decision:
+    action: Action
+    usage: Usage
+    raw: str
+
+
+class LLMError(RuntimeError):
+    pass
+
+
+SYSTEM_PROMPT = """You are a meticulous mobile QA tester driving an Android device to carry out a test.
+Each turn you get the test goal, the actions taken so far, a screenshot, and a list of the
+on-screen UI elements ("[index] Class text=... desc=... id=... flags @(x,y)"). Coordinates in the
+list and in the screenshot use the same pixel space. Choose exactly ONE next action.
+
+Reply with a single JSON object and nothing else:
+{"type": "tap|type|swipe|back|wait|done|fail",
+ "element_index": int or null, "x": number or null, "y": number or null,
+ "text": string or null, "direction": "up|down|left|right" or null,
+ "submit": bool, "reason": "short why", "verdict": string or null}
+
+Rules:
+- tap: prefer element_index from the list. Use x,y (screenshot pixels) only when the target is not in the list.
+- type: types text into the focused field. If the field is not focused yet, set element_index to the field and it
+  will be tapped first. Set "submit": true to press Enter afterwards.
+- swipe: "direction" is where the content should move into view: "down" scrolls to reveal content further down,
+  "up" scrolls back up, "left"/"right" page horizontally.
+- back: Android back button. wait: the screen is loading or animating.
+- done: ONLY when the whole goal, including every check it mentions, is clearly satisfied on screen right now.
+  Put a one-sentence verdict in "verdict".
+- fail: the goal cannot be reached, an expected text/element is missing, the app shows an error or crashed,
+  or you are stuck. Explain what was expected and what you saw in "verdict".
+- If a permission dialog, system popup, rating prompt or tutorial overlay unrelated to the goal blocks the
+  screen, dismiss it (allow permissions the app needs) and continue.
+- Do not repeat an action that already had no effect; try something else or fail.
+- Never invent data that the goal does not give you."""
+
+
+def build_user_text(goal: str, history: list[str], elements_text: str, step: int, max_steps: int) -> str:
+    hist = "\n".join(history[-15:]) if history else "(none yet)"
+    return (
+        f"TEST GOAL:\n{goal}\n\n"
+        f"STEP {step} of at most {max_steps}.\n\n"
+        f"ACTIONS SO FAR:\n{hist}\n\n"
+        f"UI ELEMENTS:\n{elements_text}\n\n"
+        "Reply with the JSON object for the next action."
+    )
+
+
+def parse_action(text: str) -> Action:
+    """Extract and validate the JSON action from a model reply."""
+    cleaned = text.strip()
+    fence = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", cleaned, re.S)
+    if fence:
+        cleaned = fence.group(1)
+    else:
+        start, end = cleaned.find("{"), cleaned.rfind("}")
+        if start == -1 or end <= start:
+            raise ValueError("no JSON object found in reply")
+        cleaned = cleaned[start:end + 1]
+    try:
+        data = json.loads(cleaned)
+    except json.JSONDecodeError as e:
+        raise ValueError(f"invalid JSON: {e}") from None
+    if not isinstance(data, dict):
+        raise ValueError("reply must be a JSON object")
+    try:
+        return Action.model_validate(data)
+    except ValidationError as e:
+        raise ValueError(f"action does not match the schema: {e.errors()[0]['msg']}") from None
+
+
+# USD per million tokens (input, output). Unknown models report cost 0.
+PRICING: dict[str, tuple[float, float]] = {
+    "claude-fable-5-2": (8.0, 40.0),
+    "claude-fable-5-1": (10.0, 50.0),
+    "claude-fable-5": (10.0, 50.0),
+    "claude-opus-5-5": (4.0, 20.0),
+    "claude-opus-5": (5.0, 25.0),
+    "claude-opus-4-8": (5.0, 25.0),
+    "claude-opus-4-7": (5.0, 25.0),
+    "claude-opus-4-6": (5.0, 25.0),
+    "claude-sonnet-5-5": (2.0, 10.0),
+    "claude-sonnet-5": (2.0, 10.0),
+    "claude-sonnet-4-6": (3.0, 15.0),
+    "claude-haiku-5-5": (0.10, 0.50),
+    "claude-haiku-4-5": (1.0, 5.0),
+}
+
+
+def estimate_cost(model: str, input_tokens: int, output_tokens: int) -> float:
+    price = PRICING.get(model)
+    if not price:
+        return 0.0
+    return input_tokens / 1e6 * price[0] + output_tokens / 1e6 * price[1]
+
+
+class Provider(Protocol):
+    """One request -> reply text + usage. Add new providers by implementing this."""
+
+    def complete(self, system: str, user_text: str, image_png: bytes) -> tuple[str, Usage]: ...
+
+
+# Models that accept the server-side refusal fallback (`fallbacks: "default"`).
+_FALLBACK_MODELS = {"claude-fable-5-2", "claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"}
+
+
+class AnthropicProvider:
+    def __init__(self, api_key: str, model: str, effort: str = "", max_tokens: int = 16000):
+        import anthropic
+
+        self._anthropic = anthropic
+        self.client = anthropic.Anthropic(api_key=api_key, max_retries=3)
+        self.model = model
+        self.effort = effort
+        self.max_tokens = max_tokens
+
+    def complete(self, system: str, user_text: str, image_png: bytes) -> tuple[str, Usage]:
+        content = [
+            {
+                "type": "image",
+                "source": {"type": "base64", "media_type": "image/png", "data": base64.standard_b64encode(image_png).decode()},
+            },
+            {"type": "text", "text": user_text},
+        ]
+        kwargs: dict = dict(
+            model=self.model,
+            max_tokens=self.max_tokens,
+            system=system,
+            messages=[{"role": "user", "content": content}],
+        )
+        if self.effort:
+            kwargs["output_config"] = {"effort": self.effort}
+        if self.model in _FALLBACK_MODELS:
+            # On a safety decline, the API re-runs the request on a fallback model in the same call.
+            kwargs["betas"] = ["server-side-fallback-2026-07-01"]
+            kwargs["fallbacks"] = "default"
+            resp = self.client.beta.messages.create(**kwargs)
+        else:
+            resp = self.client.messages.create(**kwargs)
+
+        u = resp.usage
+        in_tok = (u.input_tokens or 0) + (getattr(u, "cache_read_input_tokens", 0) or 0) + (getattr(u, "cache_creation_input_tokens", 0) or 0)
+        usage = Usage(in_tok, u.output_tokens or 0, estimate_cost(self.model, in_tok, u.output_tokens or 0))
+        if resp.stop_reason == "refusal":
+            details = getattr(resp, "stop_details", None)
+            raise LLMError(f"model declined the request ({getattr(details, 'category', None)}): {getattr(details, 'explanation', '')}")
+        text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
+        if resp.stop_reason == "max_tokens" and not text:
+            raise LLMError("model hit max_tokens before replying")
+        return text, usage
+
+
+def make_provider(settings: Settings) -> Provider:
+    settings.require(("LLM_PROVIDER", "LLM_API_KEY", "LLM_MODEL"))
+    if settings.llm_provider == "anthropic":
+        return AnthropicProvider(settings.llm_api_key, settings.llm_model, settings.llm_effort)
+    raise LLMError(f"LLM_PROVIDER '{settings.llm_provider}' is not implemented yet (supported: anthropic)")
+
+
+class LLMClient:
+    def __init__(self, provider: Provider):
+        self.provider = provider
+
+    def decide_next_action(
+        self,
+        goal: str,
+        history: list[str],
+        screenshot_png: bytes,
+        elements_text: str,
+        step: int = 1,
+        max_steps: int = 25,
+    ) -> Decision:
+        user_text = build_user_text(goal, history, elements_text, step, max_steps)
+        total = Usage()
+        text, usage = self.provider.complete(SYSTEM_PROMPT, user_text, screenshot_png)
+        total.add(usage)
+        log.info("LLM call: %d in / %d out tokens ($%.4f)", usage.input_tokens, usage.output_tokens, usage.cost_usd)
+        try:
+            return Decision(parse_action(text), total, text)
+        except ValueError as err:
+            log.warning("Invalid action from model (%s); retrying once", err)
+            retry_text = (
+                user_text
+                + f"\n\nYour previous reply was invalid: {err}\nPrevious reply: {text[:500]}\n"
+                "Reply again with ONLY one valid JSON object."
+            )
+            text2, usage2 = self.provider.complete(SYSTEM_PROMPT, retry_text, screenshot_png)
+            total.add(usage2)
+            log.info("LLM retry: %d in / %d out tokens ($%.4f)", usage2.input_tokens, usage2.output_tokens, usage2.cost_usd)
+            try:
+                return Decision(parse_action(text2), total, text2)
+            except ValueError as err2:
+                raise LLMError(f"model returned an invalid action twice: {err2}") from None

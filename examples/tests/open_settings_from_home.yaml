@@ -1,0 +1,6 @@
+# No package: the runner presses Home first, then the agent starts from the launcher.
+name: open-settings-from-home
+steps: >
+  From the home screen, open the Settings app (use the app drawer or search if needed),
+  then go back to the home screen. Pass when the home screen is visible again.
+max_steps: 15

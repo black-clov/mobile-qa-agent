@@ -1,0 +1,7 @@
+# Works on any emulator: uses the built-in Settings app, no APK needed.
+name: settings-smoke
+app: { package: com.android.settings }
+steps: >
+  In the Settings app, open "Network & internet" (it may be called "Connections" on some devices),
+  check that a "Wi-Fi" or "Internet" entry is visible, then go back to the main Settings list.
+max_steps: 12

@@ -1,0 +1,6 @@
+# Template for your own app. Copy into examples/tests/ and edit the APK path and package.
+name: login
+app: { apk: ../apps/app.apk, package: com.example.app }   # apk path is relative to this file
+steps: "Log in with email test@example.com and password Test1234!, then check the Home screen shows 'Welcome'"
+max_steps: 25
+clear_data: true   # start from a fresh, logged-out state

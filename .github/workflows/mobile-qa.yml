@@ -1,0 +1,65 @@
+name: mobile-qa
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+concurrency:
+  group: mobile-qa
+  cancel-in-progress: false
+
+jobs:
+  mobile-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LLM_PROVIDER: ${{ secrets.LLM_PROVIDER }}
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+      LLM_MODEL: ${{ secrets.LLM_MODEL }}
+      GENYMOTION_API_TOKEN: ${{ secrets.GENYMOTION_API_TOKEN }}
+      GENYMOTION_RECIPE: ${{ secrets.GENYMOTION_RECIPE }}
+      DEVICE_MODE: genymotion
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install Android platform-tools
+        run: |
+          curl -sSLo /tmp/pt.zip https://dl.google.com/android/repository/platform-tools-latest-linux.zip
+          mkdir -p "$HOME/android-sdk"
+          unzip -q /tmp/pt.zip -d "$HOME/android-sdk"
+          echo "ANDROID_HOME=$HOME/android-sdk" >> "$GITHUB_ENV"
+          echo "$HOME/android-sdk/platform-tools" >> "$GITHUB_PATH"
+
+      - name: Install project and gmsaas
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+          pip install gmsaas
+
+      - name: Unit tests
+        run: pytest -q
+
+      - name: Run mobile tests on Genymotion
+        run: |
+          adb version
+          mqa run examples/tests --max-minutes 15
+
+      # The runner always stops its own instance; this is a backstop for crashes and cancellations.
+      # Note: it stops EVERY instance on the Genymotion account.
+      - name: Emergency stop of cloud devices
+        if: failure() || cancelled()
+        run: mqa cloud-stop-all || true
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mqa-runs
+          path: runs/
+          if-no-files-found: warn
