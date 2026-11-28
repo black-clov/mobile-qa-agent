@@ -5,11 +5,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: 'Step 1 noted: app is in French, track is Emploi ("Parcours emploi et
-      formation professionnelle"), sections are Profil, Compétences, Centres d''intérêt,
-      Personnalité, Savoir-être, Offres correspondantes, CV, Préparation aux entretiens,
-      Capsules vidéo, Recommandations, Besoins, Accompagnement et mentorat. Now opening
-      "Changer de parcours".'
+    reason: 'Verified: app in French, track is Emploi, sections noted. Opening ''Changer
+      de parcours''.'
   target:
     resource_id: ''
     text: ''
@@ -67,8 +64,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: On the 'Changer de parcours' screen (French). Current track is Emploi,
-      so selecting Entrepreneuriat card.
+    reason: 'Verified: ''Changer de parcours'' screen open in French with Emploi selected.
+      Tapping Entrepreneuriat card to switch track.'
   target:
     resource_id: ''
     text: ''
@@ -93,8 +90,10 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: 'Verified entrepreneurship sections are shown. Step 4: reopening ''Changer
-      de parcours'' to restore Emploi.'
+    reason: 'Verified: dashboard now shows Entrepreneuriat content (banner ''Volet
+      entrepreneuriat'' and sections Secteurs, Entrepreneuriat, Plan d''affaires,
+      Préparation du pitch, Obstacles, Soutien, Formation en communication). Now restoring
+      via ''Changer de parcours''.'
   target:
     resource_id: ''
     text: ''
@@ -137,8 +136,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: Entrepreneurship sections were verified in step 3. Now on the 'Changer
-      de parcours' screen, selecting the Emploi card to restore the employment track.
+    reason: 'Restore step: the ''Changer de parcours'' screen is open with Entrepreneuriat
+      selected; tapping the Emploi card to switch back to Employment.'
   target:
     resource_id: ''
     text: ''

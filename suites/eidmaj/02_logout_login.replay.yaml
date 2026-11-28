@@ -5,8 +5,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: Login screen is shown (not dashboard). Tapping the email field to enter
-      credentials.
+    reason: Login screen is shown (not the dashboard), so no logout is needed. Tapping
+      the E-mail field to enter credentials.
   target:
     resource_id: ''
     text: ''
@@ -33,8 +33,8 @@ steps:
     type: type
     text: ${MQA_TEST_EMAIL}
     submit: false
-    reason: Login screen shown with the email field focused. Entering the test email
-      in the Connexion form.
+    reason: Login screen is shown with the email field focused. Entering the test
+      email in the E-mail field.
   target:
     resource_id: ''
     text: ''
@@ -55,8 +55,7 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: Email entered and verified in the Connexion form. Now tapping the password
-      field to enter the password.
+    reason: Email is entered. Tapping the password field [6] to enter the password.
   target:
     resource_id: ''
     text: ''
@@ -79,8 +78,8 @@ steps:
     type: type
     text: ${MQA_TEST_PASSWORD}
     submit: false
-    reason: Email verified in Connexion form; password field is focused. Typing the
-      password.
+    reason: Email is entered and the password field [6] is focused. Typing the test
+      password into it.
   target:
     resource_id: ''
     text: ''

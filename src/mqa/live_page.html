@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mqa live</title>
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --line: #e3e6ea; --text: #1d232b; --muted: #687280;
+  --accent: #2f6fe4; --ok: #1a8f4a; --bad: #d1343b; --warn: #b7791f; --run: #2f6fe4;
+  --chip: #eef1f5; --phone: #0f1115;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1216; --panel: #171b21; --line: #262c35; --text: #e6e9ee; --muted: #8b95a3;
+    --accent: #6ea2ff; --ok: #3fbf74; --bad: #ff6b6b; --warn: #e0a54a; --run: #6ea2ff;
+    --chip: #20262e; --phone: #000;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+       font: 14px/1.45 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 20px;
+         border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 2; }
+header h1 { font-size: 17px; margin: 0; font-weight: 650; }
+header .target { color: var(--muted); }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 650;
+        padding: 3px 10px; border-radius: 999px; background: var(--chip); }
+.pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.pill.running .dot { background: var(--bad); animation: pulse 1.2s infinite; }
+.pill.finished .dot { background: var(--ok); }
+@keyframes pulse { 50% { opacity: .25; } }
+.spacer { flex: 1; }
+.kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; padding: 14px 20px 0; }
+.kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.kpi b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.kpi span { color: var(--muted); font-size: 12px; }
+main { display: grid; grid-template-columns: 320px 280px minmax(0, 1fr); gap: 14px; padding: 14px 20px 24px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; }
+.card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 10px; }
+.phone { background: var(--phone); border-radius: 26px; padding: 10px; aspect-ratio: 9 / 19.5; display: flex;
+         align-items: center; justify-content: center; overflow: hidden; }
+.phone img { width: 100%; height: 100%; object-fit: contain; border-radius: 18px; }
+.phone .empty { color: #8b95a3; font-size: 13px; text-align: center; padding: 20px; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 12px 0 0; font-size: 13px; }
+dt { color: var(--muted); } dd { margin: 0; overflow-wrap: anywhere; }
+.tests { list-style: none; margin: 0; padding: 0; }
+.tests li { display: flex; gap: 8px; align-items: flex-start; padding: 8px 6px; border-radius: 8px; }
+.tests li.current { background: var(--chip); }
+.tests .st { flex: none; width: 18px; text-align: center; font-weight: 700; }
+.tests .nm { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tests .meta { color: var(--muted); font-size: 12px; }
+.tests a { color: var(--accent); font-size: 12px; }
+.passed { color: var(--ok); } .failed, .error { color: var(--bad); } .running { color: var(--run); }
+.pending { color: var(--muted); }
+.steps { list-style: none; margin: 0; padding: 0; max-height: calc(100vh - 260px); overflow: auto; }
+.steps li { border-left: 3px solid var(--line); padding: 6px 0 10px 12px; position: relative; }
+.steps li.done { border-left-color: var(--ok); } .steps li.fail { border-left-color: var(--bad); }
+.steps .act { font-weight: 600; overflow-wrap: anywhere; }
+.steps .why { color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+.tag { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: var(--chip);
+       color: var(--muted); margin-right: 6px; }
+.tag.ai { color: var(--accent); } .tag.replay { color: var(--warn); }
+.verdict { margin-top: 10px; padding: 10px; border-radius: 8px; background: var(--chip); overflow-wrap: anywhere; }
+.muted { color: var(--muted); }
+@media (max-width: 1100px) {
+  main { grid-template-columns: 1fr 1fr; } main .steps-card { grid-column: 1 / -1; }
+  .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) {
+  header, .kpis, main { padding-left: 16px; padding-right: 16px; }
+  main { grid-template-columns: 1fr; } .phone { max-width: 320px; margin: 0 auto; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .steps { max-height: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>mqa live</h1>
+  <span class="target" id="target"></span>
+  <span class="spacer"></span>
+  <span class="pill" id="status"><span class="dot"></span><span id="statusText">connecting</span></span>
+</header>
+
+<section class="kpis">
+  <div class="kpi"><b id="kPassed">0/0</b><span>tests passed</span></div>
+  <div class="kpi"><b id="kFailed">0</b><span>failed</span></div>
+  <div class="kpi"><b id="kSteps">0</b><span>steps</span></div>
+  <div class="kpi"><b id="kTime">0:00</b><span>elapsed</span></div>
+  <div class="kpi"><b id="kCost">$0.000</b><span>AI cost</span></div>
+</section>
+
+<main>
+  <section class="card">
+    <h2>Device</h2>
+    <div class="phone"><img id="frame" alt="Live device screen" hidden><div class="empty" id="noFrame">Waiting for the device…</div></div>
+    <dl id="device"></dl>
+  </section>
+
+  <section class="card">
+    <h2>Tests</h2>
+    <ul class="tests" id="tests"></ul>
+  </section>
+
+  <section class="card steps-card">
+    <h2 id="stepsTitle">Steps</h2>
+    <ul class="steps" id="steps"></ul>
+    <div class="verdict" id="verdict" hidden></div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pretty = (s) => String(s ?? "").replaceAll("${MQA_RUN_ID}", "<run-id>")
+  .replaceAll("${MQA_TEST_EMAIL}", "<test email>").replaceAll("${MQA_TEST_PASSWORD}", "<test password>");
+const icon = {passed: "✓", failed: "✗", error: "!", running: "●", pending: "○"};
+const mmss = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+let selected = null, lastStepCount = -1, lastSelected = null;
+
+function render(st) {
+  const run = st.run, tot = st.totals;
+  $("target").textContent = run.target ? `${run.target}${run.model ? " · " + run.model : ""}` : "";
+  $("status").className = "pill " + run.status;
+  $("statusText").textContent = run.status === "running" ? "LIVE" : run.status;
+  $("kPassed").textContent = `${tot.passed}/${tot.tests}`;
+  $("kFailed").textContent = tot.failed;
+  $("kSteps").textContent = tot.steps;
+  $("kTime").textContent = mmss((run.finished || st.now) - run.started);
+  $("kCost").textContent = "$" + tot.cost_usd.toFixed(3);
+
+  const d = st.device || {};
+  const rows = [["Provider", d.provider], ["Device", d.serial], ["Recipe", d.recipe]];
+  if (d.max_minutes && d.attached && run.status === "running") {
+    rows.push(["Cloud time left", mmss(d.attached + d.max_minutes * 60 - st.now)]);
+  }
+  if (d.frame_ts) rows.push(["Last frame", `${Math.max(0, Math.round(st.now - d.frame_ts))} s ago`]);
+  $("device").innerHTML = rows.filter(r => r[1]).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
+
+  const current = st.current;
+  if (selected === null || (current && lastSelected === current)) selected = current || selected || 1;
+  lastSelected = current;
+  $("tests").innerHTML = st.tests.map(t => `
+    <li class="${t.i === selected ? "current" : ""}" data-i="${t.i}" style="cursor:pointer">
+      <span class="st ${t.status}">${icon[t.status] || "○"}</span>
+      <span class="nm">${esc(t.name)}<br><span class="meta">${t.steps.length} steps${t.duration_s ? " · " + Math.round(t.duration_s) + " s" : ""}${t.cost_usd ? " · $" + t.cost_usd.toFixed(4) : ""}</span>
+      ${t.report ? `<br><a href="${esc(t.report)}" target="_blank" rel="noopener">report</a>` : ""}</span>
+    </li>`).join("");
+  document.querySelectorAll("#tests li").forEach(li => li.onclick = () => { selected = +li.dataset.i; lastStepCount = -1; render(st); });
+
+  const t = st.tests[(selected || 1) - 1];
+  if (!t) return;
+  $("stepsTitle").textContent = `Steps · ${t.name}`;
+  if (t.steps.length !== lastStepCount || t.status !== "running") {
+    const box = $("steps"), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+    box.innerHTML = t.steps.map(s => `
+      <li class="${s.type === "done" ? "done" : s.type === "fail" ? "fail" : ""}">
+        <div class="act"><span class="tag ${s.mode}">${s.n} · ${s.mode === "replay" ? "REPLAY" : "AI"}</span>${esc(pretty(s.description))}</div>
+        ${s.reason ? `<div class="why">${esc(pretty(s.reason))}</div>` : ""}
+      </li>`).join("") || `<li class="muted">${t.status === "pending" ? "Not started yet." : "Waiting for the first step…"}</li>`;
+    if (atBottom || t.status === "running") box.scrollTop = box.scrollHeight;
+    lastStepCount = t.steps.length;
+  }
+  const v = $("verdict");
+  v.hidden = !t.verdict;
+  if (t.verdict) v.innerHTML = `<b class="${t.status}">${esc(t.status.toUpperCase())}</b> · ${esc(pretty(t.verdict))}`;
+}
+
+async function pollState() {
+  try { render(await (await fetch("/api/state", {cache: "no-store"})).json()); }
+  catch { $("statusText").textContent = "disconnected"; $("status").className = "pill"; }
+  setTimeout(pollState, 1000);
+}
+
+function pollFrame() {
+  const img = $("frame"), next = new Image();
+  next.onload = () => { img.src = next.src; img.hidden = false; $("noFrame").hidden = true; setTimeout(pollFrame, 700); };
+  next.onerror = () => setTimeout(pollFrame, 1500);
+  next.src = "/api/frame.jpg?t=" + Date.now();
+}
+
+pollState();
+pollFrame();
+</script>
+</body>
+</html>

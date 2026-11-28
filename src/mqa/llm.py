@@ -5,6 +5,7 @@ import base64
 import json
 import logging
 import re
+import time
 from dataclasses import dataclass
 from typing import Literal, Optional, Protocol
 
@@ -177,7 +178,10 @@ class AnthropicProvider:
         import anthropic
 
         self._anthropic = anthropic
-        self.client = anthropic.Anthropic(api_key=api_key, max_retries=3)
+        # 60 s per request: one screenshot + a short JSON reply never needs longer, and a dead
+        # connection should fail fast and be retried rather than hang the test.
+        self.client = anthropic.Anthropic(api_key=api_key, max_retries=3, timeout=60.0)
+        self.network_backoff: tuple[float, ...] = (5, 10, 20, 40)
         self.model = model
         self.effort = effort
         self.max_tokens = max_tokens
@@ -202,9 +206,24 @@ class AnthropicProvider:
             # On a safety decline, the API re-runs the request on a fallback model in the same call.
             kwargs["betas"] = ["server-side-fallback-2026-07-01"]
             kwargs["fallbacks"] = "default"
-            resp = self.client.beta.messages.create(**kwargs)
+            create = self.client.beta.messages.create
         else:
-            resp = self.client.messages.create(**kwargs)
+            create = self.client.messages.create
+        a = self._anthropic
+        transient = (a.APIConnectionError, a.RateLimitError, a.InternalServerError)  # timeouts are connection errors
+        for wait_s in (*self.network_backoff, None):
+            try:
+                resp = create(**kwargs)
+                break
+            except transient as e:
+                # The SDK already retried quickly; ride out longer network drops before giving up.
+                if wait_s is None:
+                    raise LLMError(f"{type(e).__name__}: {e}") from None
+                log.warning("%s; retrying in %ss", type(e).__name__, wait_s)
+                time.sleep(wait_s)
+            except a.APIError as e:
+                # Other API errors fail this test, not the whole run.
+                raise LLMError(f"{type(e).__name__}: {e}") from None
 
         u = resp.usage
         in_tok = (u.input_tokens or 0) + (getattr(u, "cache_read_input_tokens", 0) or 0) + (getattr(u, "cache_creation_input_tokens", 0) or 0)

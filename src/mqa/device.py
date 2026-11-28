@@ -14,7 +14,8 @@ log = logging.getLogger("mqa.device")
 
 DEFAULT_TIMEOUT = 30
 REMOTE_DUMP = "/sdcard/mqa_window_dump.xml"
-REMOTE_VIDEO = "/sdcard/mqa_recording.mp4"
+REMOTE_VIDEO_DIR = "/sdcard"
+REMOTE_STOP_FLAG = "/sdcard/mqa_rec_stop"
 
 # Characters the device shell would interpret; they get a backslash before them.
 _SHELL_SPECIAL = set("()<>|;&*\\~\"'`$?#![]{}^")
@@ -239,23 +240,42 @@ class Device:
             raise AdbError(f"Could not read screen size from: {out.strip()}")
         return int(m.group(1)), int(m.group(2))
 
-    def start_recording(self, path: str | Path, time_limit: int = 180) -> None:
-        """Start screenrecord on the device (Android caps one recording at 180s)."""
+    def start_recording(self, path: str | Path, time_limit: int = 175) -> None:
+        """Record the screen with no length limit.
+
+        Android caps one screenrecord at 180 s, so a loop on the device records back-to-back
+        segments (mqa_rec_0.mp4, mqa_rec_1.mp4, ...) until stop_recording() joins them.
+        """
         if self._recorder:
             return
         self._recording_path = Path(path)
-        self._adb("shell", "rm", "-f", REMOTE_VIDEO, check=False)
+        self._adb("shell", f"rm -f {REMOTE_VIDEO_DIR}/mqa_rec_*.mp4 {REMOTE_STOP_FLAG}", check=False)
+        # Tall phones exceed the encoder's default canvas, which then letterboxes the screen into
+        # 720x1280. Ask for 720 px wide at the screen's own aspect ratio (multiple of 16 for encoders).
+        size_opt = ""
+        try:
+            w, h = self.screen_size()
+            if w and h:
+                size_opt = f"--size 720x{max(16, round(720 * h / w / 16) * 16)} --bit-rate 4000000 "
+        except AdbError:
+            pass
+        out = f"{REMOTE_VIDEO_DIR}/mqa_rec_$i.mp4"
+        rec = f"screenrecord --time-limit {int(time_limit)}"
+        # Fallback to the default size if the encoder rejects ours; stop the loop if recording fails at all.
+        loop = (f"i=0; while [ ! -f {REMOTE_STOP_FLAG} ]; do "
+                f"{rec} {size_opt}{out} || {rec} {out} || break; i=$((i+1)); done")
         self._recorder = subprocess.Popen(
-            [self.adb, "-s", self.serial, "shell", "screenrecord", "--time-limit", str(time_limit), REMOTE_VIDEO],
+            [self.adb, "-s", self.serial, "shell", loop],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
 
     def stop_recording(self) -> Path | None:
-        """Stop the recording cleanly (SIGINT on the device) and pull the mp4."""
+        """Stop the loop, finish the current segment cleanly (SIGINT), pull and join the segments."""
         if not self._recorder:
             return None
         try:
+            self._adb("shell", f"touch {REMOTE_STOP_FLAG}", check=False)
             self._adb("shell", "pkill", "-INT", "screenrecord", check=False)
             try:
                 self._recorder.wait(timeout=10)
@@ -263,8 +283,29 @@ class Device:
                 self._recorder.kill()
             time.sleep(1)  # let the device finish writing the file
             assert self._recording_path is not None
-            self._recording_path.parent.mkdir(parents=True, exist_ok=True)
-            res = self._adb("pull", REMOTE_VIDEO, str(self._recording_path), check=False, timeout=120)
-            return self._recording_path if res.returncode == 0 and self._recording_path.exists() else None
+            out = self._recording_path
+            out.parent.mkdir(parents=True, exist_ok=True)
+            listing = self._adb("shell", f"ls {REMOTE_VIDEO_DIR}/mqa_rec_*.mp4", check=False).stdout
+            remote = sorted((l.strip() for l in listing.splitlines() if l.strip().endswith(".mp4")),
+                            key=lambda p: int(re.search(r"mqa_rec_(\d+)", p).group(1)))  # type: ignore[union-attr]
+            parts: list[Path] = []
+            for i, rp in enumerate(remote):
+                local = out.with_name(f"{out.stem}_part{i}.mp4")
+                if self._adb("pull", rp, str(local), check=False, timeout=120).returncode == 0 and local.exists():
+                    parts.append(local)
+            self._adb("shell", f"rm -f {REMOTE_VIDEO_DIR}/mqa_rec_*.mp4 {REMOTE_STOP_FLAG}", check=False)
+            if not parts:
+                return None
+            if len(parts) == 1:
+                parts[0].replace(out)
+                return out
+            from .video import concat_videos
+            if concat_videos(parts, out):
+                for p in parts:
+                    p.unlink(missing_ok=True)
+                return out
+            log.warning("ffmpeg not available: kept %d recording segments next to %s", len(parts), out.name)
+            parts[0].replace(out)  # the report shows the first segment
+            return out
         finally:
             self._recorder = None

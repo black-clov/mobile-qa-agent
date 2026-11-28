@@ -20,7 +20,8 @@ steps: |
   3. On the track portal, choose "Emploi".
   4. Check that the dashboard is displayed and that its sections are about Employment (Emploi) only,
      with no Entrepreneurship (Entrepreneuriat) sections.
-  5. Clean up: open the profile, check it shows qa.${MQA_RUN_ID}@example.com (if it shows any other
+  5. REQUIRED (the test is NOT done before this): open the profile, check it shows qa.${MQA_RUN_ID}@example.com (if it shows any other
      account, FAIL without deleting anything), delete the account and confirm.
      Check that the app returns to the login / welcome screen.
+  Only reply "done" after the account was deleted and the welcome screen is back.
   Fail if an error message or a connection error appears.

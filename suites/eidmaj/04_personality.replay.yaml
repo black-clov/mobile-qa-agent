@@ -5,7 +5,7 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: Dashboard is already in French (FR/ع toggle visible, French labels). Opening
+    reason: Dashboard is in French (FR/ع toggle present, header in French). Opening
       the Personnalité questionnaire.
   target:
     resource_id: ''
@@ -66,17 +66,17 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: Questionnaire open on Question 1/5. Selecting first answer 'Tout à fait
-      d'accord' to progress.
+    reason: 'Verified: questionnaire ''Personnalité'' open, question 1/5 shown with
+      an answer selected. Tapping Suivant to advance.'
   target:
     resource_id: ''
     text: ''
-    desc: Tout à fait d’accord
-    cls: android.view.View
+    desc: Suivant
+    cls: android.widget.Button
   rel_xy: null
   screen_keys:
-  - d:0/5
   - d:20
+  - d:5/5
   - d:D’accord
   - d:J’aime travailler avec d’autres personne
   - d:Pas du tout d’accord
@@ -91,8 +91,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: 'Verified: first answer ''Tout à fait d''accord'' is selected on Question
-      1/5. Tapping Suivant to go to the next question.'
+    reason: 'Verified: question 2/5 shows ''D''accord'' selected. Tapping Suivant
+      to advance to the next question.'
   target:
     resource_id: ''
     text: ''
@@ -100,32 +100,8 @@ steps:
     cls: android.widget.Button
   rel_xy: null
   screen_keys:
-  - d:1/5
-  - d:20
-  - d:D’accord
-  - d:J’aime travailler avec d’autres personne
-  - d:Pas du tout d’accord
-  - d:Pas d’accord
-  - d:Personnalité
-  - d:Question 1/5
-  - d:Retour
-  - 'd:Réponds honnêtement : il n’y a pas de bo'
-  - d:Suivant
-  - d:Tout à fait d’accord
-  - d:Ça dépend
-- action:
-    type: tap
-    submit: false
-    reason: Now on Question 2/5 with no answer selected. Selecting 'D'accord'.
-  target:
-    resource_id: ''
-    text: ''
-    desc: D’accord
-    cls: android.view.View
-  rel_xy: null
-  screen_keys:
-  - d:1/5
   - d:40
+  - d:5/5
   - d:D’accord
   - d:Je suis à l’aise pour parler devant un g
   - d:Pas du tout d’accord
@@ -140,8 +116,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: 'Verified: ''D''accord'' is selected on Question 2/5. Tapping Suivant
-      to go to the next question.'
+    reason: Question 3/5 has an answer selected (Tout à fait d'accord). Tapping Suivant
+      to advance to the next question.
   target:
     resource_id: ''
     text: ''
@@ -149,31 +125,7 @@ steps:
     cls: android.widget.Button
   rel_xy: null
   screen_keys:
-  - d:2/5
-  - d:40
-  - d:D’accord
-  - d:Je suis à l’aise pour parler devant un g
-  - d:Pas du tout d’accord
-  - d:Pas d’accord
-  - d:Personnalité
-  - d:Précédent
-  - d:Question 2/5
-  - d:Retour
-  - d:Suivant
-  - d:Tout à fait d’accord
-  - d:Ça dépend
-- action:
-    type: tap
-    submit: false
-    reason: Now on Question 3/5 with no answer selected. Selecting 'Ça dépend'.
-  target:
-    resource_id: ''
-    text: ''
-    desc: Ça dépend
-    cls: android.view.View
-  rel_xy: null
-  screen_keys:
-  - d:2/5
+  - d:5/5
   - d:60
   - d:D’accord
   - d:J’aime résoudre des problèmes concrets.
@@ -189,8 +141,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: 'Verified: ''Ça dépend'' is selected on Question 3/5. Tapping Suivant
-      to go to Question 4.'
+    reason: 'Verified: question 4/5 shows ''Ça dépend'' selected. Tapping Suivant
+      to advance to question 5.'
   target:
     resource_id: ''
     text: ''
@@ -198,32 +150,7 @@ steps:
     cls: android.widget.Button
   rel_xy: null
   screen_keys:
-  - d:3/5
-  - d:60
-  - d:D’accord
-  - d:J’aime résoudre des problèmes concrets.
-  - d:Pas du tout d’accord
-  - d:Pas d’accord
-  - d:Personnalité
-  - d:Précédent
-  - d:Question 3/5
-  - d:Retour
-  - d:Suivant
-  - d:Tout à fait d’accord
-  - d:Ça dépend
-- action:
-    type: tap
-    submit: false
-    reason: 'Verified: now on Question 4/5 with no answer selected. Selecting ''Pas
-      d''accord''.'
-  target:
-    resource_id: ''
-    text: ''
-    desc: Pas d’accord
-    cls: android.view.View
-  rel_xy: null
-  screen_keys:
-  - d:3/5
+  - d:5/5
   - d:80
   - d:D’accord
   - 'd:Je préfère planifier avant de commencer '
@@ -239,58 +166,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: 'Verified: ''Pas d''accord'' is selected on Question 4/5. Tapping Suivant
-      to go to Question 5.'
-  target:
-    resource_id: ''
-    text: ''
-    desc: Suivant
-    cls: android.widget.Button
-  rel_xy: null
-  screen_keys:
-  - d:4/5
-  - d:80
-  - d:D’accord
-  - 'd:Je préfère planifier avant de commencer '
-  - d:Pas du tout d’accord
-  - d:Pas d’accord
-  - d:Personnalité
-  - d:Précédent
-  - d:Question 4/5
-  - d:Retour
-  - d:Suivant
-  - d:Tout à fait d’accord
-  - d:Ça dépend
-- action:
-    type: tap
-    submit: false
-    reason: On Question 5/5 with no answer selected. Selecting 'D'accord' before tapping
-      Enregistrer.
-  target:
-    resource_id: ''
-    text: ''
-    desc: D’accord
-    cls: android.view.View
-  rel_xy: null
-  screen_keys:
-  - d:100
-  - d:4/5
-  - d:D’accord
-  - d:Enregistrer
-  - d:Je m’adapte facilement aux changements.
-  - d:Pas du tout d’accord
-  - d:Pas d’accord
-  - d:Personnalité
-  - d:Précédent
-  - d:Question 5/5
-  - d:Retour
-  - d:Tout à fait d’accord
-  - d:Ça dépend
-- action:
-    type: tap
-    submit: false
-    reason: 'Verified: ''D''accord'' is selected on Question 5/5. All five questions
-      are answered, so submitting with Enregistrer.'
+    reason: 'Verified: question 5/5 has ''D''accord'' selected, so all 5 questions
+      are answered. Tapping Enregistrer to submit.'
   target:
     resource_id: ''
     text: ''
@@ -314,8 +191,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: 'Verified: ''Merci !'' confirmation shown after submit with no error.
-      Tapping Retour to go back to the dashboard.'
+    reason: 'Verified: submitted, ''Merci !'' confirmation shown with no error. Tapping
+      Retour to go back to the dashboard.'
   target:
     resource_id: ''
     text: ''
@@ -331,8 +208,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: Returned to dashboard after submit. Reopening Personnalité to verify answers
-      are saved.
+    reason: 'Verified: back on dashboard after submit. Reopening Personnalité to check
+      saved answers.'
   target:
     resource_id: ''
     text: ''
@@ -392,8 +269,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: 'Verified: Q1 answer ''Tout à fait d''accord'' is still selected after
-      reopening. Tapping Suivant to check that Q2 still shows ''D''accord'' selected.'
+    reason: Q1 shows a pre-selected answer on reopen. Advancing to Q2 to compare it
+      with the earlier 'D'accord' selection.
   target:
     resource_id: ''
     text: ''
@@ -417,8 +294,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: 'Verified: Q2 ''D''accord'' is still selected after reopening. Tapping
-      Suivant to check that Q3 still shows ''Ça dépend'' selected.'
+    reason: Verified Q2 saved as D'accord on reopen. Advancing to Q3 to compare with
+      earlier 'Tout à fait d'accord'.
   target:
     resource_id: ''
     text: ''
@@ -442,8 +319,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: 'Verified: Q3 ''Ça dépend'' is still selected after reopening. Tapping
-      Suivant to check Q4 still shows ''Pas d''accord'' selected.'
+    reason: 'Verified: Q3 on reopen shows ''Tout à fait d''accord'' selected, matching
+      the earlier answer. Advancing to Q4 to compare with ''Ça dépend''.'
   target:
     resource_id: ''
     text: ''
@@ -467,8 +344,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: 'Verified: Q4 ''Pas d''accord'' is still selected after reopening. Tapping
-      Suivant to check Q5 still shows ''D''accord'' selected.'
+    reason: 'Verified: Q4 on reopen shows ''Ça dépend'' selected, matching the earlier
+      answer. Advancing to Q5 to compare with ''D''accord''.'
   target:
     resource_id: ''
     text: ''

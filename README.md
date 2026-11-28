@@ -78,6 +78,22 @@ The command prints a summary table and exits with code 1 if any test fails. Each
 - `recording.mp4`: the screen recording (Android limits one recording to 3 minutes)
 - `step_NN/screenshot.png`, `elements.txt`, `action.json`
 
+### Live page
+
+```bash
+mqa run suites/eidmaj --live                                   # opens http://localhost:8765/
+mqa run suites/eidmaj --live --device-mode genymotion --live-interval 2
+```
+
+`--live` opens a web page that follows the run as it happens:
+
+- the device screen, refreshed about once a second over ADB (the same for a local emulator and a Genymotion phone)
+- the test list with each test's status, steps, time, cost, and a link to its report when it ends
+- every step of the selected test, with the AI's reasoning
+- totals, and for Genymotion the cloud time left before `--max-minutes` stops the phone
+
+The page stays open after the run until you press Ctrl+C. It only listens on `127.0.0.1`. `--live-host 0.0.0.0` shares it on your network, with no login, so use that only on networks you trust. On a cloud device each frame is a full screenshot sent over the internet; raise `--live-interval` if the connection is slow.
+
 ### How the agent decides
 
 On each step the agent sends one screenshot, downscaled to 1024 px on the long side, together with a numbered list of up to 150 visible elements. The model replies with one JSON action: `tap`, `type`, `swipe`, `back`, `wait`, `done` or `fail`. It should tap by element index. When it gives x,y coordinates instead, they are scaled back to real screen pixels. Invalid JSON is retried once with the error message.
@@ -154,6 +170,8 @@ Reports contain screenshots, and screenshots can show the test account's email. 
 | Model taps the wrong place | Check the coordinates with `mqa screen`; element centers are shown in LLM-image pixels |
 | Typed text is wrong | `adb input text` handles ASCII only; special characters are escaped in `device.escape_input_text` |
 | Genymotion device left running | `mqa cloud-stop-all`, then check the web console |
+| App shows connection errors, but the PC is online | The emulator lost DNS, which often happens after the PC changes network. In `adb shell ping -c1 google.com`, "unknown host" confirms it. Restart the emulator with the current network's DNS server: `emulator -avd <name> -dns-server <dns ip>`. Public DNS such as 8.8.8.8 may be blocked on corporate or hotspot networks. |
+| AI calls time out | mqa retries network errors for about 75 s before failing that test. On an unstable connection, use a wired or different network. |
 
 ## Layout
 

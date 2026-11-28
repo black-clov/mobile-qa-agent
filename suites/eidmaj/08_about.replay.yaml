@@ -5,8 +5,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: Dashboard is in French (FR header, 'Déconnexion' visible). Tapping 'À
-      propos' to open the About page.
+    reason: Dashboard is in French (FR header visible). Opening 'À propos' from the
+      dashboard tiles.
   target:
     resource_id: ''
     text: ''

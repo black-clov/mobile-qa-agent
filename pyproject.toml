@@ -22,12 +22,16 @@ dependencies = [
 
 [project.optional-dependencies]
 cloud = ["gmsaas"]
+video = ["imageio-ffmpeg"]
 
 [project.scripts]
 mqa = "mqa.cli:app"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+mqa = ["*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

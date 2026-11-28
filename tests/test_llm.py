@@ -79,6 +79,45 @@ def test_anthropic_provider_request_shape(monkeypatch):
     assert img["type"] == "image" and img["source"]["media_type"] == "image/png"
 
 
+def test_anthropic_provider_network_error_becomes_llmerror(monkeypatch):
+    import anthropic
+    import httpx
+
+    from mqa.llm import AnthropicProvider
+
+    prov = AnthropicProvider("sk-test", "claude-haiku-5-5")
+
+    def boom(**kw):
+        raise anthropic.APIConnectionError(request=httpx.Request("POST", "https://api.anthropic.com"))
+
+    monkeypatch.setattr(prov.client.messages, "create", boom)
+    monkeypatch.setattr("mqa.llm.time.sleep", lambda s: None)
+    with pytest.raises(LLMError, match="APIConnectionError"):
+        prov.complete("sys", "hello", b"")
+
+
+def test_anthropic_provider_recovers_after_network_drop(monkeypatch):
+    import anthropic
+    import httpx
+
+    from mqa.llm import AnthropicProvider
+
+    prov = AnthropicProvider("sk-test", "claude-haiku-5-5")
+    calls = {"n": 0}
+
+    def flaky(**kw):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise anthropic.APIConnectionError(request=httpx.Request("POST", "https://api.anthropic.com"))
+        return _Resp('{"type":"back"}')
+
+    sleeps = []
+    monkeypatch.setattr(prov.client.messages, "create", flaky)
+    monkeypatch.setattr("mqa.llm.time.sleep", sleeps.append)
+    text, _ = prov.complete("sys", "hello", b"")
+    assert text == '{"type":"back"}' and calls["n"] == 3 and sleeps == [5, 10]
+
+
 def test_anthropic_provider_plain_model_and_refusal(monkeypatch):
     from mqa.llm import AnthropicProvider
 

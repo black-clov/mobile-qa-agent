@@ -5,8 +5,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: App is already in French (FR header, French labels). Opening 'Centres
-      d'intérêt' as step 1.
+    reason: App is already in French (FR header, French labels). Opening the 'Centres
+      d'intérêt' tile.
   target:
     resource_id: ''
     text: ''
@@ -66,12 +66,14 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: Opened 'Centres d'intérêt' screen; 0 selected. Expanding Technologie to
-      find its items.
+    reason: Technologie shows a badge of 3, so the 3 current selections are likely
+      inside it. Expanding it to read the names of the selected items.
   target:
     resource_id: ''
     text: ''
-    desc: Technologie
+    desc: 'Technologie
+
+      3'
     cls: android.widget.Button
   rel_xy: null
   screen_keys:
@@ -82,92 +84,15 @@ steps:
   - d:Enregistrer mes centres d’intérêt
   - d:Métiers manuels
   - d:Retour
-  - d:Technologie
-- action:
-    type: tap
-    submit: false
-    reason: Screen shows 0 selected; selecting 'Développement web' as the first of
-      3 items.
-  target:
-    resource_id: ''
-    text: ''
-    desc: Développement web
-    cls: android.widget.Button
-  rel_xy: null
-  screen_keys:
-  - d:Analyse de données
-  - d:Applications mobiles
-  - d:Choisissez les domaines qui vous intéres
-  - d:Contact humain
-  - d:Créativité
-  - d:Design numérique
-  - d:Découvrez vos centres d'intérêt
-  - d:Développement web
-  - d:Enregistrer mes centres d’intérêt
-  - d:Métiers manuels
-  - d:Retour
-  - d:Support technique
-  - d:Technologie
-- action:
-    type: tap
-    submit: false
-    reason: Developpement web is selected (1 of 3). Selecting 'Applications mobiles'
-      as the second item.
-  target:
-    resource_id: ''
-    text: ''
-    desc: Applications mobiles
-    cls: android.widget.Button
-  rel_xy: null
-  screen_keys:
-  - d:Analyse de données
-  - d:Applications mobiles
-  - d:Choisissez les domaines qui vous intéres
-  - d:Contact humain
-  - d:Créativité
-  - d:Design numérique
-  - d:Découvrez vos centres d'intérêt
-  - d:Développement web
-  - d:Enregistrer mes centres d’intérêt
-  - d:Métiers manuels
-  - d:Retour
-  - d:Support technique
   - 'd:Technologie
 
-    1'
+    3'
 - action:
     type: tap
     submit: false
-    reason: 'Verified: 2 selected (Développement web, Applications mobiles). Selecting
-      Analyse de données as the 3rd item.'
-  target:
-    resource_id: ''
-    text: ''
-    desc: Analyse de données
-    cls: android.widget.Button
-  rel_xy: null
-  screen_keys:
-  - d:Analyse de données
-  - d:Applications mobiles
-  - d:Choisissez les domaines qui vous intéres
-  - d:Contact humain
-  - d:Créativité
-  - d:Design numérique
-  - d:Découvrez vos centres d'intérêt
-  - d:Développement web
-  - d:Enregistrer mes centres d’intérêt
-  - d:Métiers manuels
-  - d:Retour
-  - d:Support technique
-  - 'd:Technologie
-
-    2'
-- action:
-    type: tap
-    submit: false
-    reason: 'Verified: exactly 3 selected (Développement web, Applications mobiles,
-      Analyse de données), Technologie badge shows 3 and no other categories had selections.
-      Saving now.'
+    reason: 'Exactly 3 items are selected: Développement web, Applications mobiles,
+      Analyse de données (header says 3 sélectionné(s), no badges on other categories).
+      Saving them now.'
   target:
     resource_id: ''
     text: ''
@@ -255,9 +180,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: Reopened screen shows Technologie badge 3. Expanding Technologie to verify
-      the three specific items (Développement web, Applications mobiles, Analyse de
-      données) are still selected.
+    reason: Expanding Technologie (badge 3) to read the names of the currently selected
+      items so they can be compared with the earlier selection.
   target:
     resource_id: ''
     text: ''

@@ -5,8 +5,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: Dashboard is loaded in French. Tapping 'Offres correspondantes' to open
-      the opportunities list.
+    reason: Dashboard is in French and loaded. Opening 'Offres correspondantes' as
+      the goal requires.
   target:
     resource_id: ''
     text: ''
@@ -67,8 +67,8 @@ steps:
     type: swipe
     direction: up
     submit: false
-    reason: 'Verified: list open, first card shows 100%. Scrolling down to find the
-      green match-reason tags under the description.'
+    reason: 'Verified: opportunities list shown with first card at 100%. Scrolling
+      down to find the green match-reason tags under the description.'
   target: null
   rel_xy: null
   screen_keys:

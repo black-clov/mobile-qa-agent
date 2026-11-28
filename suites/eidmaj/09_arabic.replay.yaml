@@ -5,8 +5,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: Dashboard is in French (FR header visible). Tapping the Arabic switch
-      'ع' to start step 1.
+    reason: Dashboard is loaded in French. Switching to Arabic by tapping the 'ع'
+      toggle in the header.
   target:
     resource_id: ''
     text: ''
@@ -64,8 +64,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: 'Verified: dashboard headings, section names and buttons are Arabic and
-      RTL-aligned. Now opening الفرص المطابقة to check step 3.'
+    reason: Verified dashboard is Arabic and RTL. Opening the matching opportunities
+      card (الفرص المطابقة) for step 3.
   target:
     resource_id: ''
     text: ''
@@ -125,10 +125,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: 'Verified on the opportunities page: title ''الفرص المتاحة'' is Arabic,
-      the match tags (''100%'', ''عرض عمل'') are Arabic, and the cards and text are
-      right-aligned RTL. Offer title and description stay in French (offer data),
-      and I did not open a card. Now going back to the dashboard.'
+    reason: 'Verified step 3: page title and tags are Arabic, card text is French
+      (offer data, allowed). Tapping back to return to the dashboard.'
   target:
     resource_id: ''
     text: ''
@@ -146,8 +144,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: Back on the Arabic dashboard after verifying the opportunities page. Tapping
-      FR to switch the app back to French for step 4.
+    reason: Back on the Arabic dashboard after step 3. Tapping 'FR' to switch the
+      app back to French for step 4.
   target:
     resource_id: ''
     text: ''

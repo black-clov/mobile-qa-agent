@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import sys
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -96,10 +97,16 @@ def run_cmd(
     max_minutes: int = typer.Option(15, "--max-minutes", help="Cloud safety limit: stop the Genymotion device after N minutes."),
     no_replay: bool = typer.Option(False, "--no-replay", help="Ignore replay scripts; always use the AI."),
     device_mode: Optional[str] = typer.Option(None, "--device-mode", help="Override DEVICE_MODE (local|genymotion)."),
+    live: bool = typer.Option(False, "--live", help="Open a live web page: device screen, steps, AI reasoning, results."),
+    live_port: int = typer.Option(8765, "--live-port", help="Port for the --live page."),
+    live_interval: float = typer.Option(1.0, "--live-interval",
+                                        help="Seconds between live screen frames (raise it for cloud devices on slow links)."),
+    live_host: str = typer.Option("127.0.0.1", "--live-host",
+                                  help="Interface for the --live page. 0.0.0.0 shares it on your network (no login!)."),
 ) -> None:
     """Run tests, print a summary table and write runs/<...>/report.html. Exit code 1 if any test fails."""
     from .models import discover_tests
-    from .runner import run_tests
+    from .runner import RUNS_DIR, run_tests
 
     try:
         settings = load_settings(require=("LLM_PROVIDER", "LLM_API_KEY", "LLM_MODEL"))
@@ -116,12 +123,32 @@ def run_cmd(
         tag = "R" if s.mode == "replay" else "AI"
         typer.echo(f"  {s.n:>2} [{tag:>2}] {s.description[:110]}")
 
+    monitor = None
+    if live:
+        import webbrowser
+
+        from .live import LiveMonitor
+
+        monitor = LiveMonitor(host=live_host, port=live_port, runs_dir=RUNS_DIR, frame_interval=max(0.5, live_interval))
+        try:
+            url = monitor.start()
+        except OSError as e:
+            _fail(f"Could not start the live page on port {live_port}: {e}. Try --live-port <other port>.")
+            return
+        typer.secho(f"Live page: {url}", fg=typer.colors.CYAN, bold=True)
+        webbrowser.open(url)
+
     try:
-        results = run_tests(tests, settings, max_minutes=max_minutes, use_replay=not no_replay, on_step=on_step)
+        results = run_tests(tests, settings, max_minutes=max_minutes, use_replay=not no_replay, on_step=on_step,
+                            live=monitor, target=str(target))
     except KeyboardInterrupt:
+        if monitor:
+            monitor.stop()
         _fail("Interrupted.", 130)
         return
     except Exception as e:
+        if monitor:
+            monitor.stop()
         _fail(f"{type(e).__name__}: {e}")
         return
 
@@ -140,6 +167,16 @@ def run_cmd(
     total_cost = sum(r.cost_usd for r in results)
     passed = sum(r.status == "passed" for r in results)
     typer.echo(f"{passed}/{len(results)} passed, est. LLM cost ${total_cost:.4f}")
+    if monitor:
+        typer.secho(f"Live page still open at {monitor.url} (results and reports). Press Ctrl+C to close it.",
+                    fg=typer.colors.CYAN)
+        try:
+            while True:
+                time.sleep(1)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            monitor.stop()
     if passed != len(results):
         raise typer.Exit(1)
 

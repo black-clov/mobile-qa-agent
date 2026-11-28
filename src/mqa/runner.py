@@ -7,7 +7,7 @@ import threading
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import Callable, Iterator, Optional
+from typing import TYPE_CHECKING, Callable, Iterator, Optional
 
 from .agent import run_test
 from .config import Settings
@@ -16,6 +16,9 @@ from .llm import LLMClient, make_provider
 from .models import StepRecord, TestResult, TestSpec
 from .replay import load_replay, save_replay
 from .report import write_report
+
+if TYPE_CHECKING:
+    from .live import LiveMonitor
 
 log = logging.getLogger("mqa.runner")
 RUNS_DIR = Path("runs")
@@ -89,16 +92,47 @@ def run_tests(
     max_minutes: int = 15,
     use_replay: bool = True,
     on_step: Optional[Callable[[StepRecord], None]] = None,
+    live: Optional["LiveMonitor"] = None,
+    target: str = "",
 ) -> list[TestResult]:
     llm = LLMClient(make_provider(settings))
     results: list[TestResult] = []
-    with acquire_device(settings, max_minutes) as (device, expired):
-        for i, test in enumerate(tests, 1):
-            if expired is not None and expired.is_set():
-                print(f"Skipping '{test.name}': cloud time limit reached.")
-                results.append(TestResult(name=test.name, status="error", verdict="Skipped: --max-minutes reached",
-                                          run_dir="", device=device.serial, goal=test.steps))
-                continue
-            print(f"\n[{i}/{len(tests)}] {test.name}")
-            results.append(run_one(device, test, llm, settings.llm_model, use_replay, expired, on_step))
+    if live:
+        live.run_started(tests, target=target, model=settings.llm_model)
+
+    def step_hook(record: StepRecord) -> None:
+        if live:
+            live.step(record)
+        if on_step:
+            on_step(record)
+
+    try:
+        with acquire_device(settings, max_minutes) as (device, expired):
+            if live:
+                cloud = settings.device_mode == "genymotion"
+                live.attach_device(device, {
+                    "provider": "Genymotion SaaS" if cloud else "Local device (ADB)",
+                    "recipe": settings.genymotion_recipe if cloud else "",
+                    "max_minutes": max_minutes if cloud else None,
+                })
+            try:
+                for i, test in enumerate(tests, 1):
+                    if live:
+                        live.test_started(i)
+                    if expired is not None and expired.is_set():
+                        print(f"Skipping '{test.name}': cloud time limit reached.")
+                        result = TestResult(name=test.name, status="error", verdict="Skipped: --max-minutes reached",
+                                            run_dir="", device=device.serial, goal=test.redact(test.steps))
+                    else:
+                        print(f"\n[{i}/{len(tests)}] {test.name}")
+                        result = run_one(device, test, llm, settings.llm_model, use_replay, expired, step_hook)
+                    results.append(result)
+                    if live:
+                        live.test_finished(i, result)
+            finally:
+                if live:
+                    live.detach_device()  # stop screenshots before a cloud device is shut down
+    finally:
+        if live:
+            live.run_finished()
     return results
