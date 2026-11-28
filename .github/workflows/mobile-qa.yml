@@ -1,25 +1,61 @@
 name: mobile-qa
 
 on:
-  workflow_dispatch:
+  # Free: unit tests on every push / pull request.
   push:
     branches: [main]
-
-concurrency:
-  group: mobile-qa
-  cancel-in-progress: false
+  pull_request:
+  # Paid (Genymotion minutes + LLM calls + a test account on production): only when started by hand.
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: "Test file or folder to run"
+        default: suites/eidmaj
+      apk_release:
+        description: "Release tag holding the APK (empty = no APK needed, e.g. for examples/tests)"
+        default: eidmaj-apk
+      max_minutes:
+        description: "Genymotion safety limit in minutes (device is stopped after this)"
+        default: "40"
 
 jobs:
-  mobile-qa:
+  unit-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+      - run: pytest -q
+
+  device-tests:
+    if: github.event_name == 'workflow_dispatch'
+    needs: unit-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: mobile-qa-device   # never two cloud devices at once
+      cancel-in-progress: false
+    permissions:
+      contents: read            # enough for gh release download on this repo
     env:
       LLM_PROVIDER: ${{ secrets.LLM_PROVIDER }}
       LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
       LLM_MODEL: ${{ secrets.LLM_MODEL }}
       GENYMOTION_API_TOKEN: ${{ secrets.GENYMOTION_API_TOKEN }}
       GENYMOTION_RECIPE: ${{ secrets.GENYMOTION_RECIPE }}
+      MQA_TEST_EMAIL: ${{ secrets.MQA_TEST_EMAIL }}
+      MQA_TEST_PASSWORD: ${{ secrets.MQA_TEST_PASSWORD }}
       DEVICE_MODE: genymotion
+      # Inputs go through env, never straight into shell code.
+      SUITE: ${{ inputs.suite }}
+      APK_RELEASE: ${{ inputs.apk_release }}
+      MAX_MINUTES: ${{ inputs.max_minutes }}
     steps:
       - uses: actions/checkout@v4
 
@@ -27,6 +63,27 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
+
+      - name: Check secrets
+        run: |
+          missing=""
+          for k in LLM_PROVIDER LLM_API_KEY LLM_MODEL GENYMOTION_API_TOKEN GENYMOTION_RECIPE; do
+            [ -n "${!k}" ] || missing="$missing $k"
+          done
+          if [ -n "$missing" ]; then echo "::error::Missing repository secrets:$missing"; exit 1; fi
+          case "$MAX_MINUTES" in ''|*[!0-9]*) echo "::error::max_minutes must be a number"; exit 1;; esac
+
+      - name: Download APK from release
+        if: inputs.apk_release != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p apps
+          gh release download "$APK_RELEASE" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir /tmp/apk
+          n=$(ls /tmp/apk/*.apk | wc -l)
+          if [ "$n" -ne 1 ]; then echo "::error::Release $APK_RELEASE must hold exactly one .apk (found $n)"; exit 1; fi
+          mv /tmp/apk/*.apk apps/eidmaj.apk
+          ls -lh apps/
 
       - name: Install Android platform-tools
         run: |
@@ -39,19 +96,15 @@ jobs:
       - name: Install project and gmsaas
         run: |
           python -m pip install --upgrade pip
-          pip install -e .
-          pip install gmsaas
+          pip install -e ".[cloud]"
 
-      - name: Unit tests
-        run: pytest -q
-
-      - name: Run mobile tests on Genymotion
+      - name: Run tests on a Genymotion cloud device
         run: |
           adb version
-          mqa run examples/tests --max-minutes 15
+          mqa run "$SUITE" --max-minutes "$MAX_MINUTES"
 
-      # The runner always stops its own instance; this is a backstop for crashes and cancellations.
-      # Note: it stops EVERY instance on the Genymotion account.
+      # mqa always stops its own instance in a finally block; this is a backstop for crashes and
+      # cancellations. It stops EVERY instance on the Genymotion account.
       - name: Emergency stop of cloud devices
         if: failure() || cancelled()
         run: mqa cloud-stop-all || true
@@ -60,6 +113,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mqa-runs
+          name: mqa-runs-${{ github.run_number }}
           path: runs/
           if-no-files-found: warn
+          retention-days: 14

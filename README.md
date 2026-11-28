@@ -116,19 +116,26 @@ Genymotion bills while a device runs. After each session, check the web console 
 
 ## CI (GitHub Actions)
 
-[.github/workflows/mobile-qa.yml](.github/workflows/mobile-qa.yml) runs on manual trigger and on push to `main`. It installs the project, gmsaas and Android platform-tools, runs the unit tests, then runs `mqa run examples/tests` on Genymotion and uploads `runs/` as the `mqa-runs` artifact. The job times out after 20 minutes.
+[.github/workflows/mobile-qa.yml](.github/workflows/mobile-qa.yml) has two jobs:
+
+- `unit-tests` runs `pytest` on every push and pull request. It is free.
+- `device-tests` runs only when started by hand (**Actions > mobile-qa > Run workflow**), because it uses paid Genymotion minutes and LLM calls. It downloads the APK from a GitHub Release, starts a Genymotion device, runs the chosen suite (default `suites/eidmaj`) and uploads `runs/` as the `mqa-runs-<n>` artifact, kept for 14 days. Inputs: `suite`, `apk_release` (release tag, default `eidmaj-apk`; leave empty for suites that need no APK) and `max_minutes` (default 40; the job itself times out after 60 minutes).
+
+**The APK:** it is too large for git, so publish it once as a release asset. Go to **GitHub > Releases > Draft a new release**, create the tag `eidmaj-apk`, attach the `.apk` (exactly one), and publish. To update it, delete the old asset and upload the new one. Release assets are visible to anyone who can see the repo.
 
 Add these in **GitHub > repo Settings > Secrets and variables > Actions > New repository secret**:
 
 | Secret | Example |
 |---|---|
 | `LLM_PROVIDER` | `anthropic` |
-| `LLM_API_KEY` | your key |
-| `LLM_MODEL` | `claude-opus-5-5` |
+| `LLM_API_KEY` | a separate key for CI, with its own spending limit |
+| `LLM_MODEL` | `claude-haiku-5-5` |
 | `GENYMOTION_API_TOKEN` | your token |
-| `GENYMOTION_RECIPE` | your recipe name or UUID |
+| `GENYMOTION_RECIPE` | recipe name or UUID (`gmsaas recipes list`) |
+| `MQA_TEST_EMAIL` | the dedicated test account (never admin) |
+| `MQA_TEST_PASSWORD` | its password |
 
-Then go to **Actions > mobile-qa > Run workflow** and download the `mqa-runs` artifact when it finishes. Replay files that CI writes are not committed back, so commit the `*.replay.yaml` files from your local passing runs if you want CI to replay too.
+Reports contain screenshots, and screenshots can show the test account's email. Anyone who can see the repo's Actions can download them. Replay files that CI writes are not committed back, so commit the `*.replay.yaml` files from your local passing runs if you want CI to replay too.
 
 ## Cost control
 
