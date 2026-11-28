@@ -1,0 +1,11 @@
+# Flow B (start). Logs in with the existing account from .env; tests 03-10 then use that session.
+name: eidmaj-02-logout-login
+app: { package: ma.eidmaj.app }
+max_steps: 25
+steps: |
+  The app is Eidmaj, in French. The server can be slow: if a loading indicator shows, wait.
+  1. If the app shows the dashboard (someone is logged in), log out first (profile, menu or header).
+  2. On the login screen, log in with email ${MQA_TEST_EMAIL} and password ${MQA_TEST_PASSWORD}
+     (use the "Connexion" form, NOT Google sign-in).
+  3. Check that you land directly on the dashboard: the gender choice, intro and track portal
+     must NOT be shown.

@@ -1,0 +1,11 @@
+name: eidmaj-07-change-track
+app: { package: ma.eidmaj.app }
+max_steps: 30
+steps: |
+  The app is Eidmaj, in French, logged in on the dashboard.
+  If the app is in Arabic, first switch it to French (tap "FR" in the dashboard header).
+  1. Note the current track and the dashboard sections.
+  2. In the dashboard header, use "Changer de parcours" and choose Entrepreneurship ("Entrepreneuriat").
+     If the track already is Entrepreneuriat, choose "Emploi" first, then switch to Entrepreneuriat.
+  3. Check that the dashboard sections changed to Entrepreneurship content.
+  4. Restore: use "Changer de parcours" again, choose "Emploi", and check the Employment sections are back.

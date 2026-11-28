@@ -1,0 +1,26 @@
+# Flows A + account deletion. Uses a NEW random account each run (${MQA_RUN_ID} is unique per run)
+# and deletes it at the end, so production does not fill up with test accounts.
+# The other tests use the existing account from .env (MQA_TEST_EMAIL / MQA_TEST_PASSWORD).
+name: eidmaj-01-signup-onboarding
+app: { apk: ../../apps/eidmaj.apk, package: ma.eidmaj.app }
+clear_data: true
+max_steps: 45
+steps: |
+  The app is Eidmaj, in French. The server can be slow to wake up: if a loading indicator shows, wait.
+  1. On the welcome screen choose "Homme", then create a new account with the form (NOT Google sign-in).
+     Fill every field (labels are shown inside the fields on the screenshot; scroll down if needed):
+       Prénom: QA            Nom: Test             Âge: 22
+       Ville: Casablanca     Niveau d'études: Licence (if it is a list, pick the closest option)
+       Téléphone: 0600000000
+       E-mail: qa.${MQA_RUN_ID}@example.com     Mot de passe: Test1234!
+     Then tap "Créer le compte".
+  2. After "Compte créé", the "Faisons connaissance" screen shows a character and "Choisis ton personnage"
+     with "Homme" / "Femme". Tap "Femme" and check the character becomes a girl/woman.
+     Then tap "Homme" and check the character becomes a boy/man. Then tap "Allons-y".
+  3. On the track portal, choose "Emploi".
+  4. Check that the dashboard is displayed and that its sections are about Employment (Emploi) only,
+     with no Entrepreneurship (Entrepreneuriat) sections.
+  5. Clean up: open the profile, check it shows qa.${MQA_RUN_ID}@example.com (if it shows any other
+     account, FAIL without deleting anything), delete the account and confirm.
+     Check that the app returns to the login / welcome screen.
+  Fail if an error message or a connection error appears.

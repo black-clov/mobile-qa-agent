@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import hashlib
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 import yaml
 from pydantic import BaseModel, Field
@@ -31,22 +31,23 @@ def goal_hash(goal: str) -> str:
     return hashlib.sha256(" ".join(goal.split()).encode()).hexdigest()[:16]
 
 
-def screen_keys(screen: Screen) -> list[str]:
+def screen_keys(screen: Screen, redact: Callable[[str], str] = lambda s: s) -> list[str]:
+    """What is on screen, as short keys. `redact` runs BEFORE truncation so no partial secret survives."""
     keys = set()
     for e in screen.elements:
         if e.resource_id:
             keys.add("id:" + e.resource_id)
         if e.text:
-            keys.add("t:" + e.text[:40])
+            keys.add("t:" + redact(e.text)[:40])
         if e.desc:
-            keys.add("d:" + e.desc[:40])
+            keys.add("d:" + redact(e.desc)[:40])
     return sorted(keys)
 
 
-def screen_similarity(expected: list[str], screen: Screen) -> float:
+def screen_similarity(expected: list[str], screen: Screen, redact: Callable[[str], str] = lambda s: s) -> float:
     if not expected:
         return 1.0
-    current = set(screen_keys(screen))
+    current = set(screen_keys(screen, redact))
     exp = set(expected)
     return len(exp & current) / len(exp | current) if (exp | current) else 1.0
 
@@ -92,21 +93,25 @@ def save_replay(path: Path, test_name: str, goal: str, steps: list[ReplayStep]) 
     path.write_text(header + yaml.safe_dump(script.model_dump(), sort_keys=False, allow_unicode=True), encoding="utf-8")
 
 
-def make_replay_step(action: Action, screen: Screen, target: Optional[Element], real_xy: Optional[tuple[int, int]]) -> ReplayStep:
+def make_replay_step(action: Action, screen: Screen, target: Optional[Element], real_xy: Optional[tuple[int, int]],
+                     redact: Callable[[str], str] = lambda s: s) -> ReplayStep:
     data = action.model_dump(exclude_none=True, exclude={"element_index", "x", "y"})
     rel = None
     if target is None and real_xy is not None:
         w, h = screen.size
         rel = [round(real_xy[0] / w, 4), round(real_xy[1] / h, 4)]
-    return ReplayStep(action=data, target=target.signature() if target else None, rel_xy=rel, screen_keys=screen_keys(screen))
+    return ReplayStep(action=data, target=target.signature() if target else None, rel_xy=rel,
+                      screen_keys=screen_keys(screen, redact))
 
 
-def resolve_replay_step(step: ReplayStep, screen: Screen) -> tuple[Optional[Action], str]:
+def resolve_replay_step(step: ReplayStep, screen: Screen,
+                        redact: Callable[[str], str] = lambda s: s) -> tuple[Optional[Action], str]:
     """Turn a recorded step into an executable Action for the current screen.
 
     Returns (None, why) when the screen differs or the element cannot be found -> switch to AI.
+    `redact` must be the same function used when recording (screen keys are stored redacted).
     """
-    if screen.xml_ok and screen_similarity(step.screen_keys, screen) < SCREEN_MATCH_THRESHOLD:
+    if screen.xml_ok and screen_similarity(step.screen_keys, screen, redact) < SCREEN_MATCH_THRESHOLD:
         return None, "screen differs from the recording"
     data = dict(step.action)
     if step.target:

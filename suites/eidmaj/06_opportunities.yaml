@@ -1,0 +1,12 @@
+name: eidmaj-06-opportunities
+app: { package: ma.eidmaj.app }
+max_steps: 20
+steps: |
+  The app is Eidmaj, in French, logged in on the dashboard. The server can be slow: wait while loading.
+  If the app is in Arabic, first switch it to French (tap "FR" in the dashboard header).
+  1. Open the opportunities ("Offres correspondantes" / "Opportunités").
+  2. Check that at least one offer card is listed. Each card shows a match percentage (e.g. "80%") and
+     green tags under the description: these tags ARE the match reasons (e.g. "Apprendre / se former").
+     Check the cards show a percentage and match-reason tags, and that the tags are in French.
+     The cards do not need to be opened. Also note (do not fail for it) any card that shows the same tag twice.
+  Fail if the list is empty, shows an error, or the cards have no percentage or no tags.

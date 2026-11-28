@@ -56,6 +56,10 @@ max_steps: 25
 clear_data: true      # optional: wipe app data first so each run starts logged out
 ```
 
+**Credentials:** write `${NAME}` in `steps` (for example `${MQA_TEST_PASSWORD}`) and set `NAME` in `.env` or the environment. The real value is used on the device and sent to the LLM, but reports, `results.json`, console output and replay files keep the `${NAME}` placeholder. A missing variable stops the run with a clear error. The built-in `${MQA_RUN_ID}` is unique for each `mqa run`, which is useful for sign-up tests (`qa.${MQA_RUN_ID}@example.com`).
+
+**Test order:** files in a folder run in alphabetical order on the same device, so a suite whose tests depend on each other can use number prefixes (see [suites/eidmaj](suites/eidmaj)).
+
 Write the checks into `steps`. The agent returns `done` only when everything you asked for is visible, and `fail` when something is missing or the app shows an error. See [examples/login.example.yaml](examples/login.example.yaml) for a template.
 
 ## Running

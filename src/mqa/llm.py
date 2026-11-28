@@ -82,10 +82,13 @@ Reply with a single JSON object and nothing else:
 
 Rules:
 - tap: prefer element_index from the list. Use x,y (screenshot pixels) only when the target is not in the list.
-- type: types text into the focused field. If the field is not focused yet, set element_index to the field and it
-  will be tapped first. Set "submit": true to press Enter afterwards.
-- swipe: "direction" is where the content should move into view: "down" scrolls to reveal content further down,
-  "up" scrolls back up, "left"/"right" page horizontally.
+- type: set element_index to the field; it is tapped, its current text is DELETED, then "text" is typed
+  (so type replaces the value; to clear a field, type ""). Set "submit": true to press Enter afterwards.
+  Only ASCII text can be typed. If the goal needs non-ASCII text (e.g. Arabic), fail and say so.
+- Coordinates (x,y) are always in the screenshot's pixel space shown to you, never real device pixels.
+- swipe: "direction" is the way the FINGER moves, starting from the middle of the screen. "up" reveals content
+  further down a list (and opens the app drawer on the home screen); "down" scrolls back toward the top;
+  "left" shows the next page/tab, "right" the previous one.
 - back: Android back button. wait: the screen is loading or animating.
 - done: ONLY when the whole goal, including every check it mentions, is clearly satisfied on screen right now.
   Put a one-sentence verdict in "verdict".
@@ -93,6 +96,9 @@ Rules:
   or you are stuck. Explain what was expected and what you saw in "verdict".
 - If a permission dialog, system popup, rating prompt or tutorial overlay unrelated to the goal blocks the
   screen, dismiss it (allow permissions the app needs) and continue.
+- Later steps only see the action history, not earlier screenshots. Whenever the current screen proves a
+  check from the goal, say so in "reason" (e.g. "Verified: girl character shown. Now tapping Homme").
+  Before "done", make sure every check in the goal is marked verified in the history or visible now.
 - Do not repeat an action that already had no effect; try something else or fail.
 - Never invent data that the goal does not give you."""
 

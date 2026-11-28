@@ -1,0 +1,12 @@
+name: eidmaj-10-profile-edit
+app: { package: ma.eidmaj.app }
+max_steps: 30
+steps: |
+  The app is Eidmaj, in French, logged in.
+  If the app is in Arabic, first switch it to French (tap "FR" in the dashboard header).
+  1. Open the profile, then "Modifier le profil". Note the current "Âge" value exactly.
+  2. Change the age to 30 (if it already is 30, use 31): typing into the field replaces its value.
+     Tap "Enregistrer les modifications".
+  3. Leave the profile, open it again, and check that the new age is shown.
+  4. Restore: edit the age back to the value noted in step 1, save, and check it is shown.
+  Fail if saving shows an error or a change was not kept.

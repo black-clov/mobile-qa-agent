@@ -76,6 +76,8 @@ def execute(device: Device, screen: Screen, action: Action) -> tuple[str, Option
             el, pt = _target_point(screen, action)
             device.tap(*pt)
             time.sleep(0.4)
+            if el is not None and el.editable and el.text:
+                device.clear_text(len(el.text) + 2)  # type REPLACES the field's content
         device.type_text(action.text or "")
         if action.submit:
             device.press_enter()
@@ -89,13 +91,14 @@ def execute(device: Device, screen: Screen, action: Action) -> tuple[str, Option
             if el:
                 cx, cy = el.center
         dy, dx = int(h * 0.25), int(w * 0.3)
+        # direction = the way the finger moves, as phone users say it ("swipe up" scrolls a list down).
         vectors = {
-            "down": (cx, cy + dy, cx, cy - dy),   # finger moves up -> reveals content below
-            "up": (cx, cy - dy, cx, cy + dy),
-            "right": (cx + dx, cy, cx - dx, cy),  # finger moves left -> reveals content on the right
-            "left": (cx - dx, cy, cx + dx, cy),
+            "up": (cx, cy + dy, cx, cy - dy),
+            "down": (cx, cy - dy, cx, cy + dy),
+            "left": (cx + dx, cy, cx - dx, cy),
+            "right": (cx - dx, cy, cx + dx, cy),
         }
-        x1, y1, x2, y2 = vectors[action.direction or "down"]
+        x1, y1, x2, y2 = vectors[action.direction or "up"]
         clamp = lambda v, m: min(max(v, 1), m - 2)  # noqa: E731
         device.swipe(clamp(x1, w), clamp(y1, h), clamp(x2, w), clamp(y2, h), 400)
         return f"swipe {action.direction}", el, None
@@ -128,8 +131,9 @@ def run_test(
     run_dir.mkdir(parents=True, exist_ok=True)
     result = TestResult(
         name=test.name, status="error", verdict="", run_dir=str(run_dir), model=model_name,
-        device=device.serial, test_file=str(test.path) if test.path else None, goal=test.steps,
+        device=device.serial, test_file=str(test.path) if test.path else None, goal=test.redact(test.steps),
     )
+    hide = test.redact  # ${VAR} values (e.g. passwords) never reach reports or replay files
     replay_queue = list(replay.steps) if replay else []
     recorded: list[ReplayStep] = []
     history: list[str] = []
@@ -154,7 +158,7 @@ def run_test(
             step_dir = run_dir / f"step_{n:02d}"
             step_dir.mkdir(exist_ok=True)
             (step_dir / "screenshot.png").write_bytes(screen.png)
-            (step_dir / "elements.txt").write_text(screen.elements_text(), encoding="utf-8")
+            (step_dir / "elements.txt").write_text(test.redact(screen.elements_text()), encoding="utf-8")
 
             # Progress detection: the same screen again after a real action.
             fp = _fingerprint(screen)
@@ -166,10 +170,17 @@ def run_test(
 
             mode, note, decision_usage, action = "ai", "", Usage(), None
             if replay_queue:
-                action, why = resolve_replay_step(replay_queue[0], screen)
+                rs = replay_queue[0]
+                if test.secrets:  # fill ${VAR} placeholders back in before matching the live screen
+                    rs = rs.model_copy(update={
+                        "target": {k: test.expand(v) for k, v in rs.target.items()} if rs.target else None,
+                    })
+                action, why = resolve_replay_step(rs, screen, hide)
                 if action is not None:
                     replay_queue.pop(0)
                     mode = "replay"
+                    if action.text:
+                        action.text = test.expand(action.text)
                 else:
                     note = f"Replay stopped ({why}); switched to AI"
                     log.info(note)
@@ -185,25 +196,30 @@ def run_test(
                     action, decision_usage = decision.action, decision.usage
                     usage.add(decision_usage)
 
+            shown = {k: hide(v) if isinstance(v, str) else v for k, v in action.model_dump(exclude_none=True).items()}
             record = StepRecord(
-                n=n, mode=mode, action=action.model_dump(exclude_none=True), description=action.type,
-                reason=action.reason, tokens=decision_usage.total_tokens, cost_usd=decision_usage.cost_usd,
-                screenshot=f"step_{n:02d}/screenshot.png", note=note,
+                n=n, mode=mode, action=shown, description=action.type,
+                reason=hide(action.reason), tokens=decision_usage.total_tokens, cost_usd=decision_usage.cost_usd,
+                screenshot=f"step_{n:02d}/screenshot.png", note=hide(note),
             )
 
             if action.type in ("done", "fail"):
-                record.description = f"{action.type}: {action.verdict or action.reason}"
                 result.status = "passed" if action.type == "done" else "failed"
-                result.verdict = action.verdict or action.reason
+                result.verdict = hide(action.verdict or action.reason)
+                record.description = f"{action.type}: {result.verdict}"
             else:
                 try:
                     desc, target, pt = execute(device, screen, action)
-                    record.description = desc
+                    record.description = hide(desc)
                     if action.type != "wait":
-                        recorded.append(make_replay_step(action, screen, target, pt))
+                        step = make_replay_step(action, screen, target, pt, hide)
+                        step.action = {k: hide(v) if isinstance(v, str) else v for k, v in step.action.items()}
+                        if step.target:
+                            step.target = {k: hide(v) for k, v in step.target.items()}
+                        recorded.append(step)
                     history.append(f"{n}. {desc} - {action.reason}" if action.reason else f"{n}. {desc}")
                 except StepError as e:
-                    record.description = f"invalid action: {e}"
+                    record.description = hide(f"invalid action: {e}")
                     history.append(f"{n}. INVALID {action.type}: {e}. Choose from the element list.")
 
             record.duration_s = round(time.monotonic() - t0, 2)

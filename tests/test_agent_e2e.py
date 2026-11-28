@@ -51,6 +51,8 @@ class FakeDevice:
     def press_enter(self): ...
     def swipe(self, *a): ...
     def press_home(self): self.state = "home"
+    def collapse_panels(self): ...
+    def clear_text(self, n): self.cleared = getattr(self, "cleared", []) + [n]
     def install_apk(self, p): ...
     def launch_app(self, p): ...
     def stop_app(self, p): ...
@@ -161,6 +163,92 @@ def test_coordinates_scaled_back(test_file):
     tap_xy = '{"type":"tap","x":%f,"y":%f}' % (200 * scale, 1100 * scale)
     runner.run_one(dev, test_file, LLMClient(ScriptedProvider([tap_xy, BACK, DONE])), "m")
     assert dev.taps[0] == (200, 1100)
+
+
+def test_swipe_direction_is_finger_direction(test_file):
+    dev = FakeDevice()
+    swipes = []
+    dev.swipe = lambda *a: swipes.append(a)
+    p = ScriptedProvider(['{"type":"swipe","direction":"up"}', '{"type":"swipe","direction":"left"}', DONE])
+    runner.run_one(dev, test_file, LLMClient(p), "m")
+    (x1, y1, x2, y2, _), (lx1, _, lx2, _, _) = swipes
+    assert y2 < y1 and x1 == x2      # "up": finger moves up (opens app drawer / scrolls list down)
+    assert lx2 < lx1                 # "left": finger moves left
+
+
+def test_env_vars_expanded_and_kept_off_disk(tmp_path, monkeypatch):
+    monkeypatch.setattr(runner, "RUNS_DIR", tmp_path / "runs")
+    monkeypatch.setenv("MQA_T_PASS", "S3cret!pw")
+    p = tmp_path / "login.yaml"
+    p.write_text("name: login\nsteps: Type ${MQA_T_PASS} into the field\nmax_steps: 5\n")
+    spec = load_test(p)
+    assert "S3cret!pw" in spec.steps
+
+    typed = '{"type":"type","element_index":1,"text":"S3cret!pw","reason":"enter S3cret!pw"}'
+    dev = FakeDevice(settings_label="S3cret!pw")  # the value also shows up in the UI tree
+    r = runner.run_one(dev, spec, LLMClient(ScriptedProvider([typed, DONE])), "m")
+    assert r.status == "passed" and dev.typed == ["S3cret!pw"]
+    written = [(tmp_path / "login.replay.yaml").read_text(encoding="utf-8")]
+    written += [f.read_text(encoding="utf-8") for f in Path(r.run_dir).rglob("*") if f.suffix in (".json", ".html", ".txt")]
+    assert all("S3cret!pw" not in w for w in written)
+    assert "${MQA_T_PASS}" in written[0]
+
+    # Replay types the real value again.
+    dev2 = FakeDevice(settings_label="S3cret!pw")
+    r2 = runner.run_one(dev2, load_test(p), LLMClient(ScriptedProvider([DONE])), "m")
+    assert r2.replayed_steps == 1 and dev2.typed == ["S3cret!pw"]
+
+
+def test_type_replaces_existing_text(test_file):
+    dev = FakeDevice()
+    dev.ui_dump = lambda: xml('<node text="Casablanca" resource-id="" class="android.widget.EditText" '
+                              'content-desc="" clickable="true" checkable="false" bounds="[0,500][1080,600]" />')
+    p = ScriptedProvider(['{"type":"type","element_index":0,"text":"Rabat"}', DONE])
+    runner.run_one(dev, test_file, LLMClient(p), "m")
+    assert dev.cleared == [len("Casablanca") + 2] and dev.typed == ["Rabat"]
+
+
+def test_value_from_another_test_is_redacted(tmp_path, monkeypatch):
+    monkeypatch.setattr(runner, "RUNS_DIR", tmp_path / "runs")
+    monkeypatch.setenv("MQA_T_MAIL", "someone@mail.test")
+    (tmp_path / "a.yaml").write_text("steps: log in as ${MQA_T_MAIL}\n")
+    (tmp_path / "b.yaml").write_text("name: b\nsteps: open the profile\nmax_steps: 3\n")
+    from mqa.models import discover_tests
+    _, b = discover_tests(tmp_path)
+    dev = FakeDevice(settings_label="someone@mail.test")  # shown on screen in test b
+    r = runner.run_one(dev, b, LLMClient(ScriptedProvider([DONE])), "m")
+    assert "someone@mail.test" not in (Path(r.run_dir) / "step_01" / "elements.txt").read_text(encoding="utf-8")
+
+
+def test_long_secret_not_leaked_by_truncated_screen_keys(tmp_path, monkeypatch):
+    monkeypatch.setattr(runner, "RUNS_DIR", tmp_path / "runs")
+    secret = "a.really.long.test.address@some-example-domain.test"  # longer than the 40-char key limit
+    monkeypatch.setenv("MQA_T_LONG", secret)
+    p = tmp_path / "t.yaml"
+    p.write_text("name: t\nsteps: Open Settings as ${MQA_T_LONG} and go back\nmax_steps: 5\n")
+    shown = "Signed in as " + secret
+    runner.run_one(FakeDevice(), load_test(p), LLMClient(ScriptedProvider([TAP, BACK, DONE])), "m")
+    dev = FakeDevice()
+    dev.ui_dump = lambda: xml(NODE.format(text="Settings", rid="launcher:id/settings", b="[100,1000][300,1200]"),
+                              NODE.format(text=shown, rid="launcher:id/acct", b="[0,100][1080,200]"))
+    # Record a run whose screen shows the long secret...
+    (tmp_path / "t.replay.yaml").unlink()
+    runner.run_one(dev, load_test(p), LLMClient(ScriptedProvider([TAP, BACK, DONE])), "m")
+    replay_text = (tmp_path / "t.replay.yaml").read_text(encoding="utf-8")
+    assert secret[:15] not in replay_text and "${MQA_T_LONG}" in replay_text
+    # ...and it still replays on the same screen.
+    dev2 = FakeDevice()
+    dev2.ui_dump = dev.ui_dump
+    r = runner.run_one(dev2, load_test(p), LLMClient(ScriptedProvider([DONE])), "m")
+    assert r.replayed_steps >= 1
+
+
+def test_missing_env_var_is_a_clear_error(tmp_path, monkeypatch):
+    monkeypatch.delenv("MQA_T_NOPE", raising=False)
+    p = tmp_path / "x.yaml"
+    p.write_text("steps: use ${MQA_T_NOPE}\n")
+    with pytest.raises(ValueError, match="MQA_T_NOPE"):
+        load_test(p)
 
 
 def test_type_taps_field_first(test_file):

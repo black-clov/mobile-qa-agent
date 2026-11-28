@@ -38,6 +38,7 @@ def acquire_device(settings: Settings, max_minutes: int = 15) -> Iterator[tuple[
 
 
 def prepare_app(device: Device, test: TestSpec) -> None:
+    device.collapse_panels()
     if test.app.apk:
         print(f"  Installing {Path(test.app.apk).name}...")
         device.install_apk(test.app.apk)
@@ -60,14 +61,15 @@ def run_one(
     on_step: Optional[Callable[[StepRecord], None]] = None,
 ) -> TestResult:
     run_dir = RUNS_DIR / f"{datetime.now().strftime('%Y%m%d-%H%M%S')}_{_slug(test.name)}"
-    replay = load_replay(test.replay_path, test.steps) if use_replay else None
+    safe_goal = test.redact(test.steps)  # ${VAR} placeholders, never the real values
+    replay = load_replay(test.replay_path, safe_goal) if use_replay else None
     if replay:
         print(f"  Replay script found ({len(replay.steps)} steps); AI takes over if the app changed.")
     try:
         prepare_app(device, test)
     except AdbError as e:
         result = TestResult(name=test.name, status="error", verdict=f"Setup failed: {e}", run_dir=str(run_dir),
-                            device=device.serial, model=model_name, goal=test.steps,
+                            device=device.serial, model=model_name, goal=safe_goal,
                             test_file=str(test.path) if test.path else None)
         write_report(result)
         return result
@@ -77,7 +79,7 @@ def run_one(
                                 on_step=on_step, should_stop=should_stop)
     write_report(result)
     if result.status == "passed" and test.replay_path and recorded:
-        save_replay(test.replay_path, test.name, test.steps, recorded)
+        save_replay(test.replay_path, test.name, safe_goal, recorded)
     return result
 
 

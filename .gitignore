@@ -8,3 +8,6 @@ __pycache__/
 .pytest_cache/
 build/
 dist/
+
+# App binaries (large; may contain release signing)
+apps/*.apk

@@ -1,6 +1,7 @@
 """Android device control over ADB (subprocess wrapper)."""
 from __future__ import annotations
 
+import logging
 import os
 import re
 import shutil
@@ -8,6 +9,8 @@ import subprocess
 import tempfile
 import time
 from pathlib import Path
+
+log = logging.getLogger("mqa.device")
 
 DEFAULT_TIMEOUT = 30
 REMOTE_DUMP = "/sdcard/mqa_window_dump.xml"
@@ -141,6 +144,22 @@ class Device:
         out = self.shell("monkey", "-p", package, "-c", "android.intent.category.LAUNCHER", "1")
         if "No activities found" in out or "monkey aborted" in out:
             raise AdbError(f"Could not launch {package}: is it installed? ({out.strip()})")
+        self.wait_for_foreground(package)
+
+    def wait_for_foreground(self, package: str, timeout: float = 15.0) -> bool:
+        """Poll until the package owns the focused window (first launch after install can be slow)."""
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            try:
+                focus = [l for l in self.shell("dumpsys", "window").splitlines() if "mCurrentFocus" in l]
+            except AdbError:
+                focus = []
+            if any(package in l for l in focus):
+                time.sleep(1.0)  # let the first frame render
+                return True
+            time.sleep(0.5)
+        log.warning("%s did not reach the foreground within %.0fs", package, timeout)
+        return False
 
     def stop_app(self, package: str) -> None:
         self.shell("am", "force-stop", package)
@@ -193,6 +212,20 @@ class Device:
 
     def press_home(self) -> None:
         self.shell("input", "keyevent", "KEYCODE_HOME")
+
+    def clear_text(self, n: int) -> None:
+        """Delete up to n characters of the focused field: cursor to the end, then n backspaces."""
+        n = max(0, min(n, 200))
+        self.shell("input", "keyevent", "KEYCODE_MOVE_END")
+        if n:
+            self.shell("input", "keyevent", *(["KEYCODE_DEL"] * n))
+
+    def collapse_panels(self) -> None:
+        """Close the notification / Quick Settings shade if a previous test left it open."""
+        try:
+            self.shell("cmd", "statusbar", "collapse")
+        except AdbError:
+            pass
 
     def press_enter(self) -> None:
         self.shell("input", "keyevent", "KEYCODE_ENTER")

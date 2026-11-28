@@ -1,0 +1,11 @@
+name: eidmaj-03-interests
+app: { package: ma.eidmaj.app }
+max_steps: 30
+steps: |
+  The app is Eidmaj, in French, logged in on the dashboard.
+  If the app is in Arabic, first switch it to French (tap "FR" in the dashboard header).
+  1. Open "Centres d'intérêt".
+  2. Make exactly 3 items selected: keep or select 3 items and deselect any others (items may already be
+     selected from an earlier run; tapping a selected item deselects it). Remember the 3 names, then save.
+  3. Go back, open "Centres d'intérêt" again, and check that the same 3 items are still selected.
+  Fail if the selection was lost or an error appears.
