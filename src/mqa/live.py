@@ -28,8 +28,9 @@ PAGE = Path(__file__).with_name("live_page.html")
 
 class LiveMonitor:
     def __init__(self, host: str = "127.0.0.1", port: int = 8765, frame_interval: float = 1.0,
-                 runs_dir: Path = Path("runs")):
+                 runs_dir: Path = Path("runs"), report_prefix: str = "/runs/"):
         self.host, self.port = host, port
+        self.report_prefix = report_prefix
         self.frame_interval = frame_interval
         self.runs_dir = runs_dir
         self._lock = threading.Lock()
@@ -173,7 +174,7 @@ class LiveMonitor:
         if getattr(result, "run_dir", ""):
             try:
                 rel = (Path(result.run_dir) / "report.html").resolve().relative_to(self.runs_dir.resolve())
-                report = "/runs/" + rel.as_posix()
+                report = self.report_prefix + rel.as_posix()
             except ValueError:
                 pass
         with self._lock:

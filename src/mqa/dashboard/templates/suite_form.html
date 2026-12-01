@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ "Edit" if s.id else "New" }} suite · {{ p.name }}{% endblock %}
+{% block crumbs %}/ <a href="/">Projects</a> / <a href="/projects/{{ p.id }}?tab=suites">{{ p.name }}</a> / {{ s.name or "New suite" }}{% endblock %}
+{% block content %}
+<h1>{{ "Edit suite" if s.id else "New suite" }}</h1>
+<p class="sub">A suite runs the checked test cases in the order you give them, one after another on the same device.
+  Put set-up tests first (e.g. sign-up, then log in).</p>
+<form class="card" method="post" action="{{ '/suites/' ~ s.id if s.id else '/projects/' ~ p.id ~ '/suites' }}">
+  <div class="row">
+    <div><label>Name</label><input type="text" name="name" value="{{ s.name }}" required placeholder="Full regression"></div>
+    <div><label>Description</label><input type="text" name="description" value="{{ s.description }}"></div>
+  </div>
+  <label>Test cases</label>
+  {% if cases %}
+  <table>
+    <tr><th>In suite</th><th>Order</th><th>Test case</th><th class="hide-sm">Priority</th></tr>
+    {% for c in cases %}
+    <tr><td><input type="checkbox" name="case" value="{{ c.id }}" {{ "checked" if c.id in selected }}></td>
+        <td><input class="order" type="number" name="order_{{ c.id }}" value="{{ selected.get(c.id, loop.index + 100) }}" min="1"></td>
+        <td>{{ c.title }}</td><td class="hide-sm"><span class="badge {{ c.priority }}">{{ c.priority }}</span></td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="empty">This project has no test cases yet.</p>{% endif %}
+  <p class="actions"><button class="primary">Save suite</button><a class="btn" href="/projects/{{ p.id }}?tab=suites">Cancel</a></p>
+</form>
+{% endblock %}

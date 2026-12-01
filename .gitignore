@@ -11,3 +11,6 @@ dist/
 
 # App binaries (large; may contain release signing)
 apps/*.apk
+
+# Dashboard database and uploaded APKs
+mqa_data/

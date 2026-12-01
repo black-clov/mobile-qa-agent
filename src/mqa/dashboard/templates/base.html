@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}mqa dashboard{% endblock %}</title>
+<link rel="stylesheet" href="/static/app.css">
+{% block head %}{% endblock %}
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/">mqa <span>dashboard</span></a>
+  <span class="crumbs">{% block crumbs %}{% endblock %}</span>
+  <span class="spacer"></span>
+  {% if active_run %}
+  <a class="live-chip" href="/runs/{{ active_run.id }}/"><span class="dot"></span>Running: {{ active_run.label }}</a>
+  {% endif %}
+</header>
+<main class="wrap">
+  {% if msg %}<div class="flash ok">{{ msg }}</div>{% endif %}
+  {% if err %}<div class="flash err">{{ err }}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+<script src="/static/upload.js"></script>
+</body>
+</html>

@@ -5,8 +5,7 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: 'Starting test: choose ''Homme'' profile on welcome screen before creating
-      a new account.'
+    reason: 'Starting test: choosing ''Homme'' profile before creating a new account.'
   target:
     resource_id: ''
     text: ''
@@ -32,9 +31,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: The earlier Homme tap at (360,1890) is off-screen for this 460x1024 screenshot,
-      and the Homme choice is not visible here. The welcome screen offers 'Alors,
-      prêt ?', which should lead to the gender choice.
+    reason: '''Homme'' is not visible on this welcome screen; ''Alors, prêt ?'' is
+      the only path forward to the profile/account flow.'
   target:
     resource_id: ''
     text: ''
@@ -48,8 +46,7 @@ steps:
     type: type
     text: QA
     submit: false
-    reason: On the Créer un compte form. Filling Prénom first; the earlier Homme choice
-      was not visible in history, so I'm proceeding with the form as shown.
+    reason: Account form is visible. Filling Prénom with QA first.
   target:
     resource_id: ''
     text: ''
@@ -60,12 +57,11 @@ steps:
   - d:Créer le compte
   - d:Créer un compte
   - d:Renseignez vos informations pour rejoind
-  - d:Se connecter avec Google
 - action:
     type: type
     text: Test
     submit: false
-    reason: Prénom shows QA. Filling Nom with Test next.
+    reason: Prénom is filled with QA (verified). Now filling Nom with Test.
   target:
     resource_id: ''
     text: ''
@@ -73,16 +69,15 @@ steps:
     cls: android.widget.EditText
   rel_xy: null
   screen_keys:
+  - d:Créer le compte
   - d:Créer un compte
   - d:Renseignez vos informations pour rejoind
   - t:QA
 - action:
-    type: type
-    text: '22'
+    type: tap
     submit: false
-    reason: Prénom QA and Nom Test are filled. Filling Âge with 22 next. The earlier
-      Homme selection is not visible in the history, so I will check the gender step
-      later.
+    reason: Nom is filled with Test (verified). Now tapping the Âge field to enter
+      22.
   target:
     resource_id: ''
     text: ''
@@ -90,15 +85,17 @@ steps:
     cls: android.widget.EditText
   rel_xy: null
   screen_keys:
+  - d:Créer le compte
   - d:Créer un compte
   - d:Renseignez vos informations pour rejoind
   - t:QA
   - t:Test
 - action:
     type: type
-    text: Casablanca
+    text: '22'
     submit: false
-    reason: Prénom, Nom and Âge are filled. Filling Ville with Casablanca next.
+    reason: 'Verified: Prénom QA and Nom Test are filled. Âge field is focused; typing
+      22.'
   target:
     resource_id: ''
     text: ''
@@ -106,6 +103,43 @@ steps:
     cls: android.widget.EditText
   rel_xy: null
   screen_keys:
+  - d:Créer le compte
+  - d:Créer un compte
+  - d:Renseignez vos informations pour rejoind
+  - t:QA
+  - t:Test
+- action:
+    type: tap
+    submit: false
+    reason: 'Verified: Prénom QA, Nom Test, Âge 22 are filled. Now tapping the Ville
+      field to enter Casablanca.'
+  target:
+    resource_id: ''
+    text: ''
+    desc: ''
+    cls: android.widget.EditText
+  rel_xy: null
+  screen_keys:
+  - d:Créer le compte
+  - d:Créer un compte
+  - d:Renseignez vos informations pour rejoind
+  - t:22
+  - t:QA
+  - t:Test
+- action:
+    type: type
+    text: Casablanca
+    submit: false
+    reason: 'Verified: Prénom QA, Nom Test, Âge 22 filled. Ville field is focused;
+      typing Casablanca.'
+  target:
+    resource_id: ''
+    text: ''
+    desc: ''
+    cls: android.widget.EditText
+  rel_xy: null
+  screen_keys:
+  - d:Créer le compte
   - d:Créer un compte
   - d:Renseignez vos informations pour rejoind
   - t:22
@@ -114,8 +148,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: Ville is filled with Casablanca and Prénom, Nom and Âge are verified.
-      Opening the Niveau d'études field to choose Licence.
+    reason: 'Verified: Ville shows Casablanca. Now tapping the Niveau d''études field
+      to pick Licence.'
   target:
     resource_id: ''
     text: ''
@@ -123,6 +157,7 @@ steps:
     cls: android.widget.EditText
   rel_xy: null
   screen_keys:
+  - d:Créer le compte
   - d:Créer un compte
   - d:Renseignez vos informations pour rejoind
   - t:22
@@ -133,8 +168,7 @@ steps:
     type: type
     text: Licence
     submit: false
-    reason: 'Verified: Prénom QA, Nom Test, Âge 22, Ville Casablanca are filled. Niveau
-      d''études is an editable field, so typing Licence.'
+    reason: 'Verified: Ville is Casablanca. Niveau d''études is focused; typing Licence.'
   target:
     resource_id: ''
     text: ''
@@ -142,6 +176,7 @@ steps:
     cls: android.widget.EditText
   rel_xy: null
   screen_keys:
+  - d:Créer le compte
   - d:Créer un compte
   - d:Renseignez vos informations pour rejoind
   - t:22
@@ -149,11 +184,10 @@ steps:
   - t:QA
   - t:Test
 - action:
-    type: type
-    text: '0600000000'
+    type: tap
     submit: false
-    reason: 'Verified: Prénom, Nom, Âge, Ville and Niveau d''études are filled. Filling
-      Téléphone with 0600000000 next.'
+    reason: 'Verified: Niveau d''études shows Licence (it is a text field, not a list).
+      Now tapping the Téléphone field to enter 0600000000.'
   target:
     resource_id: ''
     text: ''
@@ -161,6 +195,7 @@ steps:
     cls: android.widget.EditText
   rel_xy: null
   screen_keys:
+  - d:Créer le compte
   - d:Créer un compte
   - d:Renseignez vos informations pour rejoind
   - t:22
@@ -170,9 +205,10 @@ steps:
   - t:Test
 - action:
     type: type
-    text: qa.${MQA_RUN_ID}@example.com
+    text: '0600000000'
     submit: false
-    reason: Téléphone verified as 0600000000; filling the E-mail field next.
+    reason: 'Verified: Niveau d''études shows Licence. Téléphone field is focused;
+      typing 0600000000.'
   target:
     resource_id: ''
     text: ''
@@ -180,6 +216,49 @@ steps:
     cls: android.widget.EditText
   rel_xy: null
   screen_keys:
+  - d:Créer le compte
+  - d:Créer un compte
+  - d:Renseignez vos informations pour rejoind
+  - t:22
+  - t:Casablanca
+  - t:Licence
+  - t:QA
+  - t:Test
+- action:
+    type: tap
+    submit: false
+    reason: 'Verified: Téléphone shows 0600000000. Now tapping the E-mail field to
+      enter the email address.'
+  target:
+    resource_id: ''
+    text: ''
+    desc: ''
+    cls: android.widget.EditText
+  rel_xy: null
+  screen_keys:
+  - d:Créer le compte
+  - d:Créer un compte
+  - d:Renseignez vos informations pour rejoind
+  - t:0600000000
+  - t:22
+  - t:Casablanca
+  - t:Licence
+  - t:QA
+  - t:Test
+- action:
+    type: type
+    text: qa.${MQA_RUN_ID}@example.com
+    submit: false
+    reason: 'Verified: Téléphone shows 0600000000. E-mail field [9] is focused, so
+      typing the email address.'
+  target:
+    resource_id: ''
+    text: ''
+    desc: ''
+    cls: android.widget.EditText
+  rel_xy: null
+  screen_keys:
+  - d:Créer le compte
   - d:Créer un compte
   - d:Renseignez vos informations pour rejoind
   - t:0600000000
@@ -192,7 +271,8 @@ steps:
     type: type
     text: Test1234!
     submit: false
-    reason: E-mail is filled; filling the password field [10] with Test1234! next.
+    reason: 'Verified: E-mail field shows qa.${MQA_RUN_ID}@example.com. Now filling
+      the Mot de passe field with Test1234!.'
   target:
     resource_id: ''
     text: ''
@@ -200,6 +280,7 @@ steps:
     cls: android.widget.EditText
   rel_xy: null
   screen_keys:
+  - d:Créer le compte
   - d:Créer un compte
   - d:Renseignez vos informations pour rejoind
   - t:0600000000
@@ -210,45 +291,11 @@ steps:
   - t:Test
   - t:qa.${MQA_RUN_ID}@example.com
 - action:
-    type: swipe
-    direction: up
-    submit: false
-    reason: 'Verified: all fields filled, password shows 9 dots matching Test1234!.
-      Scrolling to reach the ''Créer le compte'' button below the keyboard.'
-  target: null
-  rel_xy: null
-  screen_keys:
-  - t:0600000000
-  - t:22
-  - t:Casablanca
-  - t:Licence
-  - t:QA
-  - t:Test
-  - t:qa.${MQA_RUN_ID}@example.com
-  - t:•••••••••
-- action:
-    type: back
-    submit: false
-    reason: Form is filled (QA, Test, 22, Casablanca, Licence, 0600000000, email,
-      9-dot password), but the keyboard covers the lower part of the screen where
-      'Créer le compte' should be. Dismissing the keyboard to reveal the button.
-  target: null
-  rel_xy: null
-  screen_keys:
-  - t:0600000000
-  - t:22
-  - t:Casablanca
-  - t:Licence
-  - t:QA
-  - t:Test
-  - t:qa.${MQA_RUN_ID}@example.com
-  - t:•••••••••
-- action:
     type: tap
     submit: false
-    reason: All fields verified on screen (QA, Test, 22, Casablanca, Licence, 0600000000,
-      the e-mail, and a 9-dot password). Keyboard is dismissed, so tapping 'Créer
-      le compte'.
+    reason: 'Verified: all fields are filled (QA, Test, 22, Casablanca, Licence, 0600000000,
+      qa.${MQA_RUN_ID}@example.com, and a 9-character password matching Test1234!).
+      Tapping ''Créer le compte''.'
   target:
     resource_id: ''
     text: ''
@@ -256,13 +303,9 @@ steps:
     cls: android.widget.Button
   rel_xy: null
   screen_keys:
-  - d:Connexion
   - d:Créer le compte
   - d:Créer un compte
-  - d:En vous inscrivant, vous acceptez la pol
   - d:Renseignez vos informations pour rejoind
-  - d:Se connecter avec Google
-  - d:Vous avez déjà un compte ?
   - t:0600000000
   - t:22
   - t:Casablanca
@@ -274,8 +317,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: Account created confirmed. Tapping 'Femme' to verify the character changes
-      to a girl.
+    reason: Account created (Compte créé avec succès shown). Tapping Femme to verify
+      the character changes to a woman.
   target:
     resource_id: ''
     text: ''
@@ -292,8 +335,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: 'Verified: the character is a woman/girl after selecting Femme. Now tapping
-      Homme to check the character changes to a man.'
+    reason: 'Verified: girl character shown after Femme. Now tapping Homme to check
+      the character becomes a man.'
   target:
     resource_id: ''
     text: ''
@@ -309,8 +352,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: 'Verified: Femme showed a girl and Homme now shows a man. Tapping Allons-y
-      to continue to the track portal.'
+    reason: 'Verified: the character changed to a man after tapping Homme. Now tapping
+      Allons-y.'
   target:
     resource_id: ''
     text: ''
@@ -326,8 +369,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: Account creation and character checks were done per history. Now on the
-      track portal, tapping 'Emploi' as the step requires.
+    reason: On the track portal. Verified the character changed to a man after tapping
+      Homme, and Allons-y led here. Now choosing the Emploi track.
   target:
     resource_id: ''
     text: ''
@@ -350,8 +393,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: The current screen is an intro page (باب الخدمة, 'Service door') rather
-      than the dashboard, so I'm tapping 'Suivant' to continue toward the Emploi dashboard.
+    reason: Emploi track was chosen; this door intro screen (Bab al-Khidma) is shown
+      with Suivant. Tapping Suivant to continue to the dashboard.
   target:
     resource_id: ''
     text: ''
@@ -364,9 +407,9 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: Current screen is the 'Apprends à bien te connaître' intro page of the
-      Emploi portal, not the dashboard yet. Tapping 'Suivant' to continue toward the
-      Emploi dashboard.
+    reason: Door intro 'Porte de l'emploi' now shows the 'Apprends à bien te connaître'
+      form. The goal gives no data for these questions, so I'll tap Suivant without
+      inventing answers to continue to the dashboard.
   target:
     resource_id: ''
     text: ''
@@ -386,8 +429,9 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: Now on the 'De quoi ai-je besoin ?' step of the Emploi intro with three
-      empty questions. Tapping 'Suivant' to continue toward the dashboard.
+    reason: The 'De quoi ai-je besoin ?' form is shown with empty fields and the goal
+      gives no answers, so I'm tapping Suivant to continue to the dashboard without
+      inventing data.
   target:
     resource_id: ''
     text: ''
@@ -408,8 +452,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: Now on the 'Le chemin vers la réussite' roadmap of the Emploi portal (steps
-      1 to 5). Tapping 'Suivant' to move toward the dashboard.
+    reason: Porte de l'emploi path screen (Le chemin vers la réussite) is shown; tapping
+      Suivant to continue to the dashboard.
   target:
     resource_id: ''
     text: ''
@@ -434,9 +478,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: This screen ('Il y a des ressources', items 1 to 4) is the last intro
-      page of the Emploi portal, with 'Retour' and 'Terminer' buttons. Tapping 'Terminer'
-      should lead to the Emploi dashboard.
+    reason: Porte de l'emploi resources screen is shown with a 'Terminer' button,
+      the forward action to the dashboard. Tapping it.
   target:
     resource_id: ''
     text: ''
@@ -457,20 +500,19 @@ steps:
   - d:Retour
   - d:Terminer
 - action:
-    type: swipe
-    direction: up
+    type: tap
     submit: false
-    reason: Verified visible sections are Emploi-related. Scrolling to check the rest
-      of the dashboard for any Entrepreneuriat sections.
-  target: null
+    reason: 'Verified: dashboard shows Emploi sections only, no Entrepreneuriat. Opening
+      Profil to check the account email before deleting.'
+  target:
+    resource_id: ''
+    text: ''
+    desc: 'Profil
+
+      Vos informations personnelles'
+    cls: android.view.View
   rel_xy: null
   screen_keys:
-  - 'd:Accompagnement et mentorat
-
-    Un accompagne'
-  - 'd:Besoins
-
-    De quoi avez-vous besoin'
   - 'd:Bienvenue QA!
 
     De Casablanca - choisissez'
@@ -503,9 +545,6 @@ steps:
   - 'd:Préparation aux entretiens
 
     Préparez-vous'
-  - 'd:Recommandations
-
-    Conseils personnalisés'
   - 'd:Savoir-être
 
     Tes attitudes au travail'
@@ -516,126 +555,8 @@ steps:
     type: swipe
     direction: up
     submit: false
-    reason: 'Verified so far: visible sections (Profil, Compétences, Centres d''intérêt,
-      Personnalité, Savoir-être, Offres correspondantes, CV, Préparation aux entretiens,
-      Capsules vidéo, Recommandations, Besoins, Accompagnement et mentorat, Contenus
-      et articles) are all Emploi-related, no Entrepreneuriat. Scrolling once more
-      to confirm the end of the list.'
-  target: null
-  rel_xy: null
-  screen_keys:
-  - 'd:Accompagnement et mentorat
-
-    Un accompagne'
-  - 'd:Besoins
-
-    De quoi avez-vous besoin'
-  - 'd:Bienvenue QA!
-
-    De Casablanca - choisissez'
-  - 'd:CV
-
-    Créez votre CV'
-  - 'd:Capsules vidéo
-
-    Apprenez en vidéo'
-  - 'd:Centres d’intérêt
-
-    Ce qui vous plaît'
-  - 'd:Compétences
-
-    Découvrez vos compétences'
-  - 'd:Contenus et articles
-
-    Articles et guides'
-  - d:Déconnexion
-  - d:FR
-  - d:Modifier les étapes de configuration
-  - 'd:Offres correspondantes
-
-    Des opportunités '
-  - 'd:Personnalité
-
-    Mieux te connaître'
-  - 'd:Profil
-
-    Vos informations personnelles'
-  - 'd:Préparation aux entretiens
-
-    Préparez-vous'
-  - 'd:Recommandations
-
-    Conseils personnalisés'
-  - 'd:Savoir-être
-
-    Tes attitudes au travail'
-  - d:ع
-- action:
-    type: tap
-    submit: false
-    reason: Dashboard verified as Emploi-only. Opening Profil to check the account
-      e-mail before deletion.
-  target:
-    resource_id: ''
-    text: ''
-    desc: 'Profil
-
-      Vos informations personnelles'
-    cls: android.view.View
-  rel_xy: null
-  screen_keys:
-  - 'd:Accompagnement et mentorat
-
-    Un accompagne'
-  - 'd:Besoins
-
-    De quoi avez-vous besoin'
-  - 'd:Bienvenue QA!
-
-    De Casablanca - choisissez'
-  - 'd:CV
-
-    Créez votre CV'
-  - 'd:Capsules vidéo
-
-    Apprenez en vidéo'
-  - 'd:Centres d’intérêt
-
-    Ce qui vous plaît'
-  - 'd:Compétences
-
-    Découvrez vos compétences'
-  - 'd:Contenus et articles
-
-    Articles et guides'
-  - d:Déconnexion
-  - d:FR
-  - d:Modifier les étapes de configuration
-  - 'd:Offres correspondantes
-
-    Des opportunités '
-  - 'd:Personnalité
-
-    Mieux te connaître'
-  - 'd:Profil
-
-    Vos informations personnelles'
-  - 'd:Préparation aux entretiens
-
-    Préparez-vous'
-  - 'd:Recommandations
-
-    Conseils personnalisés'
-  - 'd:Savoir-être
-
-    Tes attitudes au travail'
-  - d:ع
-- action:
-    type: swipe
-    direction: up
-    submit: false
-    reason: 'Verified: profile shows qa.${MQA_RUN_ID}@example.com. Scrolling to find
-      the delete account option.'
+    reason: 'Verified: profile email is qa.${MQA_RUN_ID}@example.com. Scrolling down
+      to find the delete account option.'
   target: null
   rel_xy: null
   screen_keys:
@@ -652,7 +573,6 @@ steps:
 
     QA'
   - d:Modifier le profil
-  - d:Politique de confidentialité
   - 'd:Q
 
     QA Test
@@ -662,9 +582,8 @@ steps:
 - action:
     type: tap
     submit: false
-    reason: 'Verified: profile shows qa.${MQA_RUN_ID}@example.com. The ''Supprimer
-      définitivement le compte'' option is visible, so tapping it to start account
-      deletion.'
+    reason: 'Verified: profile shows qa.${MQA_RUN_ID}@example.com. Tapping ''Supprimer
+      définitivement le compte'' to delete the account.'
   target:
     resource_id: ''
     text: ''
@@ -697,7 +616,7 @@ steps:
     type: tap
     submit: false
     reason: 'Verified: profile showed qa.${MQA_RUN_ID}@example.com. Confirmation dialog
-      ''Supprimer le compte'' is shown, tapping ''Oui, supprimer'' to delete the account.'
+      is open, so confirming deletion with ''Oui, supprimer''.'
   target:
     resource_id: ''
     text: ''

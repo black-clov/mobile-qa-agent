@@ -62,6 +62,7 @@ def run_one(
     use_replay: bool = True,
     expired: Optional[threading.Event] = None,
     on_step: Optional[Callable[[StepRecord], None]] = None,
+    cancel: Optional[threading.Event] = None,
 ) -> TestResult:
     run_dir = RUNS_DIR / f"{datetime.now().strftime('%Y%m%d-%H%M%S')}_{_slug(test.name)}"
     safe_goal = test.redact(test.steps)  # ${VAR} placeholders, never the real values
@@ -77,7 +78,12 @@ def run_one(
         write_report(result)
         return result
 
-    should_stop = (lambda: "Cloud time limit (--max-minutes) reached" if expired.is_set() else None) if expired else None
+    def should_stop() -> Optional[str]:
+        if expired is not None and expired.is_set():
+            return "Cloud time limit (--max-minutes) reached"
+        if cancel is not None and cancel.is_set():
+            return "Cancelled by user"
+        return None
     result, recorded = run_test(device, test, llm, run_dir, replay=replay, model_name=model_name,
                                 on_step=on_step, should_stop=should_stop)
     write_report(result)
@@ -94,6 +100,7 @@ def run_tests(
     on_step: Optional[Callable[[StepRecord], None]] = None,
     live: Optional["LiveMonitor"] = None,
     target: str = "",
+    cancel: Optional[threading.Event] = None,
 ) -> list[TestResult]:
     llm = LLMClient(make_provider(settings))
     results: list[TestResult] = []
@@ -119,13 +126,16 @@ def run_tests(
                 for i, test in enumerate(tests, 1):
                     if live:
                         live.test_started(i)
-                    if expired is not None and expired.is_set():
-                        print(f"Skipping '{test.name}': cloud time limit reached.")
-                        result = TestResult(name=test.name, status="error", verdict="Skipped: --max-minutes reached",
+                    skip = ("Skipped: --max-minutes reached" if expired is not None and expired.is_set()
+                            else "Skipped: run cancelled" if cancel is not None and cancel.is_set() else "")
+                    if skip:
+                        print(f"Skipping '{test.name}': {skip}")
+                        result = TestResult(name=test.name, status="error", verdict=skip,
                                             run_dir="", device=device.serial, goal=test.redact(test.steps))
                     else:
                         print(f"\n[{i}/{len(tests)}] {test.name}")
-                        result = run_one(device, test, llm, settings.llm_model, use_replay, expired, step_hook)
+                        result = run_one(device, test, llm, settings.llm_model, use_replay, expired, step_hook,
+                                         cancel=cancel)
                     results.append(result)
                     if live:
                         live.test_finished(i, result)

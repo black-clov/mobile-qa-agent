@@ -46,8 +46,25 @@ class Gmsaas:
         self.bin = find_gmsaas()
         self.token = token
         self.timeout = timeout
+        self._sdk_ready = False
 
-    def run(self, *args: str, timeout: float | None = None, as_json: bool = True):
+    def run(self, *args: str, timeout: float | None = None, as_json: bool = True, retries: int = 3):
+        """Run gmsaas. Network failures (gmsaas REQUEST_ERROR, e.g. "SSL failed") are retried with backoff;
+        pass retries=0 for commands that must not run twice (instances start)."""
+        for attempt in range(retries + 1):
+            try:
+                return self._run_once(*args, timeout=timeout, as_json=as_json)
+            except CloudError as e:
+                if attempt >= retries or not _is_network_error(str(e)):
+                    raise
+                wait_s = 3 * 2 ** attempt
+                log.warning("gmsaas network error (%s); retrying in %ss", str(e)[:120], wait_s)
+                print(f"  Genymotion: network error, retrying in {wait_s}s...")
+                time.sleep(wait_s)
+
+    def _run_once(self, *args: str, timeout: float | None = None, as_json: bool = True):
+        if not self._sdk_ready and args[:1] != ("config",):
+            self.setup()  # every gmsaas command except `config` needs the Android SDK path
         cmd = [self.bin, *(["--format", "json"] if as_json else []), *args]
         env = {**os.environ, "GENYMOTION_API_TOKEN": self.token} if self.token else None
         try:
@@ -56,8 +73,11 @@ class Gmsaas:
             raise CloudError(f"gmsaas timed out: {' '.join(args)}") from None
         if res.returncode != 0:
             msg = res.stderr.strip() or res.stdout.strip()
-            try:  # JSON errors look like {"error": {"message": ...}}
-                msg = json.loads(msg).get("error", {}).get("message", msg)
+            try:  # JSON errors look like {"error": {"message": ...}, "exit_code_desc": "REQUEST_ERROR"}
+                data = json.loads(msg)
+                msg = data.get("error", {}).get("message", msg)
+                if data.get("exit_code_desc") == "REQUEST_ERROR":
+                    msg += " [REQUEST_ERROR]"
             except (json.JSONDecodeError, AttributeError):
                 pass
             raise CloudError(f"gmsaas {' '.join(args)} failed: {msg}")
@@ -76,6 +96,7 @@ class Gmsaas:
         """
         sdk = Path(find_adb()).resolve().parent.parent  # .../platform-tools/adb -> SDK root
         self.run("config", "set", "android-sdk-path", str(sdk))
+        self._sdk_ready = True
 
     def resolve_recipe(self, recipe: str) -> str:
         if len(recipe) == _UUID_LEN and recipe.count("-") == 4:
@@ -91,8 +112,24 @@ class Gmsaas:
             raise CloudError(f"Recipe '{recipe}' is ambiguous ({names}). Use the full name or its UUID.")
         return matches[0]["uuid"]
 
-    def start(self, recipe_uuid: str, name: str, max_minutes: int) -> dict:
-        return self.run("instances", "start", recipe_uuid, name, "--max-run-duration", str(max_minutes))["instance"]
+    def start(self, recipe_uuid: str, name: str, max_minutes: int, attempts: int = 3) -> dict:
+        """Start an instance. Never blindly re-runs `instances start` (that could create two billed devices):
+        after a network error it first looks for an instance with our unique name and reuses it."""
+        for attempt in range(attempts):
+            try:
+                return self.run("instances", "start", recipe_uuid, name, "--max-run-duration", str(max_minutes),
+                                retries=0)["instance"]
+            except CloudError as e:
+                if not _is_network_error(str(e)) or attempt == attempts - 1:
+                    raise
+                time.sleep(5)
+                existing = [i for i in self.list_instances()
+                            if i.get("name") == name and i.get("state") not in ("DELETED", "DELETING")]
+                if existing:
+                    print("  Genymotion: the device was created despite the network error; using it.")
+                    return existing[0]
+                print("  Genymotion: network error while starting; trying again...")
+        raise CloudError("unreachable")
 
     def adbconnect(self, uuid: str) -> str:
         inst = self.run("instances", "adbconnect", uuid, timeout=180)["instance"]
@@ -167,6 +204,11 @@ def cloud_device(settings: Settings, max_minutes: int = 15) -> Iterator[tuple[st
             stop_instance("run finished")
         minutes = (time.monotonic() - started) / 60
         print(f"Genymotion device time: {minutes:.1f} min")
+
+
+def _is_network_error(msg: str) -> bool:
+    m = msg.lower()
+    return any(s in m for s in ("[request_error]", "ssl failed", "timed out", "connection", "temporarily unavailable"))
 
 
 def _stop_by_name(gm: Gmsaas, name: str) -> None:

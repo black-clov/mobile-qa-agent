@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}{{ p.name }} · mqa dashboard{% endblock %}
+{% block head %}{% if tab == "runs" and runs and runs[0].status in ("queued", "running") %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block crumbs %}/ <a href="/">Projects</a> / {{ p.name }}{% endblock %}
+{% block content %}
+{% from "_upload.html" import apk_drop %}
+{% set latest_apk = apks[0] if apks else None %}
+{% macro quick_run(target) -%}
+<form method="post" action="/projects/{{ p.id }}/runs">
+  <input type="hidden" name="target" value="{{ target }}">
+  <input type="hidden" name="apk_id" value="{{ latest_apk.id if latest_apk else '' }}">
+  <input type="hidden" name="device_mode" value="local"><input type="hidden" name="max_minutes" value="15">
+  <input type="hidden" name="use_replay" value="1">
+  <button class="link" title="Run on the local device with the latest APK">Run</button>
+</form>
+{%- endmacro %}
+<h1>{{ p.name }}</h1>
+<p class="sub">{{ p.package or "Package not set yet: upload an APK" }}{% if p.description %} · {{ p.description }}{% endif %}</p>
+
+<form class="card runbar" method="post" action="/projects/{{ p.id }}/runs">
+  <div><label>Run</label>
+    <select name="target">
+      {% for s in suites %}<option value="suite:{{ s.id }}">Suite: {{ s.name }} ({{ s.cases|length }})</option>{% endfor %}
+      <option value="all">All test cases ({{ cases|length }})</option>
+      {% for c in cases %}<option value="case:{{ c.id }}">Test: {{ c.title }}</option>{% endfor %}
+    </select></div>
+  <div><label>APK</label>
+    <select name="apk_id">
+      {% for a in apks %}<option value="{{ a.id }}">{{ a.version_name or a.filename }} ({{ a.version_code }}) · {{ a.uploaded_at|ago }}</option>{% endfor %}
+      <option value="">Already installed on the device</option>
+    </select></div>
+  <div><label>Device</label>
+    <select name="device_mode"><option value="local">Local emulator / USB (free)</option>
+      <option value="genymotion">Genymotion cloud (paid)</option></select></div>
+  <div><label>Max min</label><input type="number" name="max_minutes" value="30" min="5" max="120"></div>
+  <label class="check" style="margin-bottom:8px"><input type="checkbox" name="use_replay" value="1" checked> Replay</label>
+  <button class="primary" {% if not cases %}disabled title="Add test cases first"{% endif %}>Run &#9654;</button>
+</form>
+
+<nav class="tabs">
+  {% for t, label in [("overview","Overview"),("cases","Test cases (" ~ cases|length ~ ")"),("suites","Suites (" ~ suites|length ~ ")"),("apks","APKs (" ~ apks|length ~ ")"),("runs","Runs"),("docs","Documentation")] %}
+  <a href="?tab={{ t }}" class="{{ 'on' if tab == t }}">{{ label }}</a>
+  {% endfor %}
+</nav>
+
+{% if tab == "overview" %}
+<div class="kpis">
+  <div class="kpi"><b>{{ stats.cases }}</b><span>test cases</span></div>
+  <div class="kpi"><b>{{ stats.suites }}</b><span>suites</span></div>
+  <div class="kpi"><b>{{ stats.apks }}</b><span>APK versions</span></div>
+  <div class="kpi"><b>{{ stats.pass_rate ~ "%" if stats.pass_rate is not none else "-" }}</b><span>runs passed</span></div>
+  <div class="kpi"><b>${{ "%.3f"|format(stats.cost) }}</b><span>AI cost (recent runs)</span></div>
+</div>
+<div class="card">
+  <h2>Recent runs</h2>
+  {% if runs %}
+  <table><tr><th>#</th><th>What</th><th>Status</th><th>Result</th><th class="hide-sm">When</th></tr>
+  {% for r in runs[:6] %}
+  <tr><td><a href="/runs/{{ r.id }}/">{{ r.id }}</a></td><td>{{ r.label }}</td>
+      <td><span class="badge {{ r.status }}">{{ r.status }}</span></td>
+      <td class="num">{{ r.passed }}/{{ r.total }}</td><td class="muted hide-sm">{{ r.created_at|ago }}</td></tr>
+  {% endfor %}</table>
+  {% else %}<p class="empty">No runs yet. Pick something above and press Run.</p>{% endif %}
+</div>
+<div class="card">
+  <h2>Project details</h2>
+  <form method="post" action="/projects/{{ p.id }}/edit">
+    <div class="row">
+      <div><label>Name</label><input type="text" name="name" value="{{ p.name }}" required></div>
+      <div><label>Package</label><input type="text" name="package" value="{{ p.package }}"></div>
+    </div>
+    <label>Description</label><input type="text" name="description" value="{{ p.description }}">
+    <p class="actions"><button>Save</button></p>
+  </form>
+  <form method="post" action="/projects/{{ p.id }}/delete" onsubmit="return confirm('Delete {{ p.name }} with all its test cases, APKs and run history?')">
+    <button class="link danger">Delete project</button>
+  </form>
+</div>
+
+{% elif tab == "cases" %}
+<div class="actions" style="margin-bottom:12px">
+  <a class="btn primary" href="/projects/{{ p.id }}/cases/new">+ New test case</a>
+  <details><summary>Import YAML tests</summary>
+    <form method="post" action="/projects/{{ p.id }}/import" class="card" style="margin-top:8px">
+      <label>Folder or file <span class="hint">(e.g. suites\eidmaj)</span></label>
+      <input type="text" name="folder" required placeholder="suites\eidmaj">
+      <label class="check"><input type="checkbox" name="make_suite" value="1" checked> Also create a suite in the same order</label>
+      <p><button>Import</button></p>
+    </form>
+  </details>
+</div>
+{% if cases %}
+<div class="card" style="padding:4px 8px">
+<table>
+  <tr><th>#</th><th>Test case</th><th>Priority</th><th>Last result</th><th class="hide-sm">Max steps</th><th>Actions</th></tr>
+  {% for c in cases %}
+  <tr>
+    <td class="num muted">{{ loop.index }}</td>
+    <td><a href="/cases/{{ c.id }}/edit"><b>{{ c.title }}</b></a>
+      {% if c.clear_data %}<span class="tag">fresh start</span>{% endif %}
+      {% for t in c.tags.split(",") if t.strip() %}<span class="tag">{{ t.strip() }}</span>{% endfor %}
+      <div class="muted small">{{ c.steps[:140] }}{% if c.steps|length > 140 %}…{% endif %}</div></td>
+    <td><span class="badge {{ c.priority }}">{{ c.priority }}</span></td>
+    <td>{% if last_status.get(c.id) %}<span class="badge {{ last_status[c.id] }}">{{ last_status[c.id] }}</span>{% else %}<span class="muted small">never run</span>{% endif %}</td>
+    <td class="num hide-sm">{{ c.max_steps }}</td>
+    <td><div class="actions">
+      {{ quick_run("case:" ~ c.id) }}
+      <a class="link" href="/cases/{{ c.id }}/edit">Edit</a>
+      <form method="post" action="/cases/{{ c.id }}/duplicate"><button class="link">Copy</button></form>
+      <form method="post" action="/cases/{{ c.id }}/move"><input type="hidden" name="direction" value="up"><button class="link" title="Move up">&uarr;</button></form>
+      <form method="post" action="/cases/{{ c.id }}/move"><input type="hidden" name="direction" value="down"><button class="link" title="Move down">&darr;</button></form>
+      <form method="post" action="/cases/{{ c.id }}/delete" onsubmit="return confirm('Delete this test case?')"><button class="link danger">Delete</button></form>
+    </div></td>
+  </tr>
+  {% endfor %}
+</table></div>
+{% else %}<p class="empty">No test cases yet. Write one, or import an existing YAML suite.</p>{% endif %}
+
+{% elif tab == "suites" %}
+<div class="actions" style="margin-bottom:12px"><a class="btn primary" href="/projects/{{ p.id }}/suites/new">+ New suite</a></div>
+{% for s in suites %}
+<div class="card">
+  <div class="actions" style="justify-content:space-between">
+    <h2 style="margin:0">{{ s.name }} <span class="muted small">· {{ s.cases|length }} tests</span></h2>
+    <div class="actions">{{ quick_run("suite:" ~ s.id) }}<a class="link" href="/suites/{{ s.id }}/edit">Edit</a>
+      <form method="post" action="/suites/{{ s.id }}/delete" onsubmit="return confirm('Delete this suite? Its test cases are kept.')"><button class="link danger">Delete</button></form></div>
+  </div>
+  {% if s.description %}<p class="muted small">{{ s.description }}</p>{% endif %}
+  <ol class="small" style="margin:8px 0 0;padding-left:20px">{% for c in s.cases %}<li>{{ c.title }}</li>{% endfor %}</ol>
+</div>
+{% else %}<p class="empty">No suites yet. A suite runs several test cases in order on one device.</p>{% endfor %}
+
+{% elif tab == "apks" %}
+<div class="card">
+  <h2>Upload a new version</h2>
+  <p class="muted small">The package name and version are read from the APK. The file stays on this PC (mqa_data\apks).
+    Flutter: <code>flutter build apk --release</code> → build\app\outputs\flutter-apk\app-release.apk</p>
+  {{ apk_drop("/projects/" ~ p.id ~ "/apks", "Notes (optional, e.g. what changed)", "notes", "Fixed the login error") }}
+</div>
+{% if apks %}
+<div class="card" style="padding:4px 8px"><table>
+  <tr><th>Version</th><th>Package</th><th class="hide-sm">Min SDK</th><th class="hide-sm">Size</th><th>Uploaded</th><th class="hide-sm">Notes</th><th></th></tr>
+  {% for a in apks %}
+  <tr><td><b>{{ a.version_name or "?" }}</b> <span class="muted">({{ a.version_code }})</span>{% if loop.first %} <span class="badge passed">latest</span>{% endif %}
+        <div class="muted small">{{ a.filename }}</div></td>
+      <td>{{ a.package }}</td><td class="hide-sm">{{ a.min_sdk }}</td><td class="num hide-sm">{{ a.size|size }}</td>
+      <td class="muted">{{ a.uploaded_at|ago }}</td><td class="hide-sm">{{ a.notes }}</td>
+      <td><form method="post" action="/apks/{{ a.id }}/delete" onsubmit="return confirm('Delete this APK file?')"><button class="link danger">Delete</button></form></td></tr>
+  {% endfor %}</table></div>
+{% endif %}
+
+{% elif tab == "runs" %}
+{% if runs %}
+<div class="card" style="padding:4px 8px"><table>
+  <tr><th>#</th><th>What</th><th>Status</th><th>Passed</th><th class="hide-sm">Device</th><th class="hide-sm">Time</th><th>AI cost</th><th>When</th></tr>
+  {% for r in runs %}
+  <tr><td><a href="/runs/{{ r.id }}/">{{ r.id }}</a></td><td><a href="/runs/{{ r.id }}/">{{ r.label }}</a>
+        {% if r.error %}<div class="small" style="color:var(--bad)">{{ r.error[:160] }}</div>{% endif %}</td>
+      <td><span class="badge {{ r.status }}">{{ r.status }}</span></td><td class="num">{{ r.passed }}/{{ r.total }}</td>
+      <td class="hide-sm">{{ r.device_mode }}</td><td class="num hide-sm">{{ r|dur }}</td>
+      <td class="num">${{ "%.4f"|format(r.cost_usd or 0) }}</td><td class="muted">{{ r.created_at|ago }}</td></tr>
+  {% endfor %}</table></div>
+{% else %}<p class="empty">No runs yet.</p>{% endif %}
+
+{% elif tab == "docs" %}
+<form class="card" method="post" action="/projects/{{ p.id }}/docs">
+  <h2>Documentation</h2>
+  <p class="muted small">Notes for this app: test accounts (never paste real passwords; use ${MQA_TEST_EMAIL} placeholders in test cases),
+    environments, known issues, how to build the APK. Plain text or Markdown.</p>
+  <textarea class="tall" name="docs" placeholder="# Eidmaj&#10;&#10;## Test accounts&#10;...">{{ p.docs }}</textarea>
+  <p><button class="primary">Save documentation</button></p>
+</form>
+{% endif %}
+{% endblock %}

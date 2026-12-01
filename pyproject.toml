@@ -23,6 +23,7 @@ dependencies = [
 [project.optional-dependencies]
 cloud = ["gmsaas"]
 video = ["imageio-ffmpeg"]
+dashboard = ["fastapi>=0.110", "uvicorn>=0.29", "python-multipart>=0.0.9"]
 
 [project.scripts]
 mqa = "mqa.cli:app"
@@ -31,7 +32,7 @@ mqa = "mqa.cli:app"
 where = ["src"]
 
 [tool.setuptools.package-data]
-mqa = ["*.html"]
+mqa = ["*.html", "dashboard/templates/*.html", "dashboard/static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

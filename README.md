@@ -78,6 +78,23 @@ The command prints a summary table and exits with code 1 if any test fails. Each
 - `recording.mp4`: the screen recording (Android limits one recording to 3 minutes)
 - `step_NN/screenshot.png`, `elements.txt`, `action.json`
 
+### Dashboard (test management)
+
+```bash
+pip install -e ".[dashboard]"
+mqa dashboard                 # opens http://localhost:8000/ ; data is kept in mqa_data/
+```
+
+A local web app for managing and running tests without editing YAML:
+
+- **Projects:** one per app, with its package name, description and documentation (Markdown notes: test accounts, environments, known issues).
+- **APKs:** upload each build. The package, version and minimum SDK are read from the APK, every version is kept, and you choose which one a run installs.
+- **Test cases:** title, preconditions, numbered steps, expected result, priority, tags, max steps, "start fresh" (wipe app data), and notes. You can reorder, duplicate and import them; import accepts an existing YAML folder such as `suites/eidmaj`, as test cases plus a suite in the same order. The edit page shows exactly what the AI receives.
+- **Suites:** an ordered set of test cases that runs on one device.
+- **Runs:** pick a suite, all tests, or one test, then an APK, a device (local or Genymotion, with a time limit) and replay on or off. The run page is the live view with a Cancel button. The project's Runs tab keeps the history: status, pass count, time, AI cost, and per-test reports.
+
+Runs go through a queue, one at a time. They use the same engine and `.env` as `mqa run`, so `${MQA_TEST_EMAIL}`-style placeholders and replay files work the same way. The dashboard has no login and listens only on `127.0.0.1`.
+
 ### Live page
 
 ```bash

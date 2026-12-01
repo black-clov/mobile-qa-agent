@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}{{ "Edit" if c.id else "New" }} test case · {{ p.name }}{% endblock %}
+{% block crumbs %}/ <a href="/">Projects</a> / <a href="/projects/{{ p.id }}?tab=cases">{{ p.name }}</a> / {{ c.title or "New test case" }}{% endblock %}
+{% block content %}
+<h1>{{ "Edit test case" if c.id else "New test case" }}</h1>
+<p class="sub">Write it like instructions for a human tester. The AI agent reads the screen and does each step itself.</p>
+<form class="card" method="post" action="{{ '/cases/' ~ c.id if c.id else '/projects/' ~ p.id ~ '/cases' }}">
+  <label>Title</label>
+  <input type="text" name="title" value="{{ c.title }}" required placeholder="Log in with email and password">
+
+  <label>Preconditions <span class="hint">(optional: the state the app should be in)</span></label>
+  <textarea name="preconditions" placeholder="The app is in French and logged out.">{{ c.preconditions }}</textarea>
+
+  <label>Steps <span class="hint">(numbered steps; use ${MQA_TEST_EMAIL} / ${MQA_TEST_PASSWORD} from .env for credentials)</span></label>
+  <textarea class="tall" name="steps" required placeholder="1. On the login screen, enter ${MQA_TEST_EMAIL} and ${MQA_TEST_PASSWORD}.&#10;2. Tap &quot;Se connecter&quot;.">{{ c.steps }}</textarea>
+
+  <label>Expected result <span class="hint">(what must be visible for the test to pass)</span></label>
+  <textarea name="expected" placeholder="The dashboard shows &quot;Bienvenue&quot; and no error message.">{{ c.expected }}</textarea>
+
+  <div class="row">
+    <div><label>Priority</label><select name="priority">
+      {% for pr in priorities %}<option value="{{ pr }}" {{ "selected" if c.priority == pr }}>{{ pr }}</option>{% endfor %}</select></div>
+    <div><label>Tags <span class="hint">(comma separated)</span></label><input type="text" name="tags" value="{{ c.tags }}" placeholder="login, smoke"></div>
+    <div><label>Max steps</label><input type="number" name="max_steps" value="{{ c.max_steps }}" min="3" max="200"></div>
+  </div>
+  <label class="check"><input type="checkbox" name="clear_data" value="1" {{ "checked" if c.clear_data }}> Start fresh: wipe the app's data before this test (logged out, first launch)</label>
+
+  <label>Notes <span class="hint">(documentation for people; not sent to the AI)</span></label>
+  <textarea name="notes">{{ c.notes }}</textarea>
+
+  <p class="actions"><button class="primary">Save test case</button>
+    <a class="btn" href="/projects/{{ p.id }}?tab=cases">Cancel</a></p>
+</form>
+{% if preview %}
+<div class="card"><h2>What the AI receives</h2><div class="preview">{{ preview }}</div></div>
+{% endif %}
+{% endblock %}

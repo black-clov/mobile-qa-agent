@@ -124,6 +124,7 @@ function render(st) {
   $("target").textContent = run.target ? `${run.target}${run.model ? " · " + run.model : ""}` : "";
   $("status").className = "pill " + run.status;
   $("statusText").textContent = run.status === "running" ? "LIVE" : run.status;
+  document.querySelectorAll(".btn-cancel").forEach(b => b.hidden = !["running", "queued"].includes(run.status));
   $("kPassed").textContent = `${tot.passed}/${tot.tests}`;
   $("kFailed").textContent = tot.failed;
   $("kSteps").textContent = tot.steps;
@@ -168,7 +169,7 @@ function render(st) {
 }
 
 async function pollState() {
-  try { render(await (await fetch("/api/state", {cache: "no-store"})).json()); }
+  try { render(await (await fetch("api/state", {cache: "no-store"})).json()); }
   catch { $("statusText").textContent = "disconnected"; $("status").className = "pill"; }
   setTimeout(pollState, 1000);
 }
@@ -177,7 +178,7 @@ function pollFrame() {
   const img = $("frame"), next = new Image();
   next.onload = () => { img.src = next.src; img.hidden = false; $("noFrame").hidden = true; setTimeout(pollFrame, 700); };
   next.onerror = () => setTimeout(pollFrame, 1500);
-  next.src = "/api/frame.jpg?t=" + Date.now();
+  next.src = "api/frame.jpg?t=" + Date.now();
 }
 
 pollState();

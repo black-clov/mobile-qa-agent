@@ -181,6 +181,31 @@ def run_cmd(
         raise typer.Exit(1)
 
 
+@app.command("dashboard")
+def dashboard_cmd(
+    port: int = typer.Option(8000, "--port", help="Port for the dashboard."),
+    host: str = typer.Option("127.0.0.1", "--host", help="Interface. Keep 127.0.0.1: the dashboard has no login."),
+    data: Path = typer.Option(Path("mqa_data"), "--data", help="Folder for the database and uploaded APKs."),
+    no_browser: bool = typer.Option(False, "--no-browser", help="Do not open the browser."),
+) -> None:
+    """Web dashboard: projects, APK uploads, test cases, suites, one-click runs with live view and history."""
+    try:
+        import uvicorn
+
+        from .dashboard.app import create_app
+    except ImportError:
+        _fail('The dashboard needs extra packages: pip install -e ".[dashboard]"')
+        return
+    url = f"http://{'localhost' if host in ('127.0.0.1', '0.0.0.0') else host}:{port}/"
+    typer.secho(f"mqa dashboard: {url}  (data in {data.resolve()}; Ctrl+C to stop)", fg=typer.colors.CYAN, bold=True)
+    if not no_browser:
+        import threading
+        import webbrowser
+
+        threading.Timer(1.5, lambda: webbrowser.open(url)).start()
+    uvicorn.run(create_app(data_dir=data), host=host, port=port, log_level="warning")
+
+
 @app.command("cloud-list")
 def cloud_list() -> None:
     """List Genymotion cloud instances."""

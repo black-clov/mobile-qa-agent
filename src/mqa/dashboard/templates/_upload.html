@@ -1,0 +1,16 @@
+{% macro apk_drop(action, extra_label="", extra_name="", extra_placeholder="", button="Upload APK") -%}
+<form class="upload-form" method="post" action="{{ action }}" enctype="multipart/form-data">
+  <label class="drop">
+    <input type="file" name="file" required>
+    <b>Drop the .apk here, or click to choose it</b>
+    <span class="drop-file">No file chosen</span>
+  </label>
+  {% if extra_name %}
+  <label>{{ extra_label }}</label>
+  <input type="text" name="{{ extra_name }}" placeholder="{{ extra_placeholder }}">
+  {% endif %}
+  <div class="bar" hidden><span></span></div>
+  <p class="upload-msg"></p>
+  <p><button type="submit" class="primary">{{ button }}</button></p>
+</form>
+{%- endmacro %}
