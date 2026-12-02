@@ -1,0 +1,17 @@
+name: wirky-connect-03-club-match-answer
+app: { package: com.wirkygroup.connect }
+clear_data: false
+max_steps: 30
+steps: |
+  The app is WIRKY Connect, in French. If a loading indicator or the text "Chargement…" shows, wait.
+  If the "Connexion" screen shows, log in first: type ${WIRKY_TEST_EMAIL} in "Email", ${WIRKY_TEST_PASSWORD} in "Mot de passe", tap "Se connecter", and if a screen titled "Vos données" appears, tap "J'ai lu et j'accepte".
+  1. Tap the "Clubs" tab.
+  2. Tap "Voir le club · Club football".
+  3. Scroll down to the match "Match à cinq".
+  Check that the match shows a pitch with "Équipe A · 1/5" and "Équipe B · 1/5".
+  4. Tap "Je ne viens pas · Match à cinq".
+  Check that the first name "Omar" is now listed under "Je ne viens pas" and the pitch shows "Équipe B · 0/5".
+  5. Tap "Je viens · Match à cinq".
+  Wait 3 seconds for the screen to settle.
+  Check that the first name "Omar" is listed under "Je viens" again and the pitch shows "Équipe A · 1/5" and "Équipe B · 1/5".
+  Fail if an error message appears.

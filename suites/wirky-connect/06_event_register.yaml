@@ -1,0 +1,16 @@
+name: wirky-connect-06-event-register
+app: { package: com.wirkygroup.connect }
+clear_data: false
+max_steps: 24
+steps: |
+  The app is WIRKY Connect, in French. If a loading indicator or the text "Chargement…" shows, wait.
+  If the "Connexion" screen shows, log in first: type ${WIRKY_TEST_EMAIL} in "Email", ${WIRKY_TEST_PASSWORD} in "Mot de passe", tap "Se connecter", and if a screen titled "Vos données" appears, tap "J'ai lu et j'accepte".
+  1. Tap the "Événements" tab.
+  2. Tap the event card that starts with "Ftour du Ramadan".
+  3. Tap "Je m’inscris".
+  Check that the button "Je ne peux plus venir" is visible.
+  4. Tap "Je ne peux plus venir".
+  Check that the button "Je m’inscris" is visible again.
+  5. Go back to the "Événements" tab.
+  Check that the "Ftour du Ramadan" card does not say "J’y vais".
+  Fail if an error message appears.

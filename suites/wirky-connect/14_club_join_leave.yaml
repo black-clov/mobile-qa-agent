@@ -1,0 +1,13 @@
+name: wirky-connect-14-club-join-leave
+app: { package: com.wirkygroup.connect }
+clear_data: false
+max_steps: 15
+steps: |
+  The app is WIRKY Connect, in French. If a loading indicator or the text "Chargement…" shows, wait.
+  If the "Connexion" screen shows, log in first: type ${WIRKY_TEST_EMAIL} in "Email", ${WIRKY_TEST_PASSWORD} in "Mot de passe", tap "Se connecter", and if a screen titled "Vos données" appears, tap "J'ai lu et j'accepte".
+  1. Tap the "Clubs" tab.
+  2. Tap "Rejoindre · Club running".
+  Check that the "Club running" page shows the button "Quitter le club".
+  3. Tap "Quitter le club · Club running".
+  Check that the "Club running" page shows the button "Rejoindre".
+  Fail if an error message appears.

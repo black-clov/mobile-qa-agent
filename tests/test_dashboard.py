@@ -167,6 +167,40 @@ def test_run_through_queue_with_live_state(client, monkeypatch):
     assert client.get(f"/runs/{rid}/api/frame.jpg").status_code in (200, 204)
 
 
+def test_delete_run_and_emulator_label(client, monkeypatch, tmp_path):
+    from mqa.dashboard.app import _emulator
+    from test_agent_e2e import DONE, FakeDevice, ScriptedProvider
+
+    @contextmanager
+    def fake_acquire(settings, max_minutes):
+        yield FakeDevice(), None
+
+    monkeypatch.setattr(runner, "acquire_device", fake_acquire)
+    monkeypatch.setattr(runner, "make_provider", lambda s: ScriptedProvider([DONE]))
+    pid = new_project(client)
+    cid = add_case(client, pid, "Quick")
+    r = client.post(f"/projects/{pid}/runs", data={"target": f"case:{cid}", "device_mode": "local"},
+                    follow_redirects=False)
+    rid = int(r.headers["location"].strip("/").rsplit("/", 1)[1])
+    wait_run(client, rid)
+    run_dir = Path(client.app_db.one("SELECT run_dir FROM run_items WHERE run_id=?", (rid,))["run_dir"])
+    assert run_dir.exists()
+    page = client.get(f"/projects/{pid}?tab=runs").text
+    assert "Emulator type" in page and "Local emulator" in page and f"/runs/{rid}/delete" in page
+
+    r = client.post(f"/runs/{rid}/delete", follow_redirects=False)
+    assert r.status_code == 303 and "deleted" in r.headers["location"]
+    assert not client.app_db.one("SELECT id FROM runs WHERE id=?", (rid,))
+    assert not client.app_db.all("SELECT * FROM run_items WHERE run_id=?", (rid,))
+    assert not run_dir.exists()
+    assert client.get(f"/runs/{rid}/").status_code == 404
+
+    dev = '{"device": {"serial": "localhost:5555", "model": "Pixel 9", "android": "14"}}'
+    assert _emulator({"device_mode": "genymotion", "state_json": dev}) == "Genymotion cloud · Pixel 9 · Android 14"
+    assert _emulator({"device_mode": "local", "state_json": '{"device": {"serial": "R5CT"}}'}) == "USB phone · R5CT"
+    assert _emulator({"device_mode": "local", "state_json": ""}) == "Local emulator"
+
+
 def test_cancel_queued_run_and_missing_keys(client, monkeypatch):
     monkeypatch.delenv("LLM_API_KEY")
     pid = new_project(client)

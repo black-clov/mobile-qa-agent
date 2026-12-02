@@ -1,0 +1,15 @@
+name: wirky-connect-09-welcome-comment
+app: { package: com.wirkygroup.connect }
+clear_data: false
+max_steps: 21
+steps: |
+  The app is WIRKY Connect, in French. If a loading indicator or the text "Chargement…" shows, wait.
+  If the "Connexion" screen shows, log in first: type ${WIRKY_TEST_EMAIL} in "Email", ${WIRKY_TEST_PASSWORD} in "Mot de passe", tap "Se connecter", and if a screen titled "Vos données" appears, tap "J'ai lu et j'accepte".
+  1. Tap the "Accueil" tab.
+  2. On the post about "Yassine Berrada", tap "Dire bienvenue".
+  3. In "Écrire un message de bienvenue…", type Bienvenue Yassine, a bientot
+  4. Tap "Envoyer".
+  Check that the comment "Bienvenue Yassine, a bientot" is listed with the name "Omar Chraibi".
+  5. Tap "Supprimer · Bienvenue Yassine, a bientot".
+  Check that the comment "Bienvenue Yassine, a bientot" is no longer visible.
+  Fail if an error message appears.

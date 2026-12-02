@@ -1,0 +1,13 @@
+name: wirky-connect-02-login
+app: { package: com.wirkygroup.connect }
+clear_data: true
+max_steps: 15
+steps: |
+  The app is WIRKY Connect, in French. If a loading indicator or the text "Chargement…" shows, wait.
+  1. Tap the "Email" field and type ${WIRKY_TEST_EMAIL}.
+  2. Tap the "Mot de passe" field and type ${WIRKY_TEST_PASSWORD}.
+  3. Tap "Se connecter".
+  4. If a screen titled "Vos données" appears, tap "J'ai lu et j'accepte".
+  Check that the bottom tabs "Accueil", "Demandes", "Événements", "Clubs" and "Profil" are visible.
+  Check that a post by "Leila Haddad" is visible.
+  Fail if an error message appears.

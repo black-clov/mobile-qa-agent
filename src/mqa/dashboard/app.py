@@ -53,6 +53,29 @@ def _dur(run: dict) -> str:
     return f"{s // 60}:{s % 60:02d}"
 
 
+def _emulator(run: dict) -> str:
+    """What the run ran on, e.g. "Genymotion cloud · Pixel 9 · Android 14" or "Local emulator · emulator-5554"."""
+    try:
+        dev = json.loads(run.get("state_json") or "{}").get("device") or {}
+    except (json.JSONDecodeError, AttributeError):
+        dev = {}
+    serial = dev.get("serial", "")
+    if run.get("device_mode") == "genymotion":
+        kind = "Genymotion cloud"
+    elif serial and not serial.startswith("emulator-"):
+        kind = "USB phone" if ":" not in serial else "Network device"
+    else:
+        kind = "Local emulator"
+    parts = [kind]
+    if dev.get("model"):
+        parts.append(dev["model"])
+    if dev.get("android"):
+        parts.append(f"Android {dev['android']}")
+    if len(parts) == 1 and serial and run.get("device_mode") != "genymotion":
+        parts.append(serial)
+    return " · ".join(parts)
+
+
 def _see_other(url: str) -> RedirectResponse:
     return RedirectResponse(url, status_code=303)
 
@@ -64,7 +87,7 @@ def create_app(data_dir: Path = Path("mqa_data"), env_file: str = ".env") -> Fas
     app = FastAPI(title="mqa dashboard", docs_url=None, redoc_url=None)
     app.state.db, app.state.jobs = db, jobs
     templates = Jinja2Templates(directory=str(HERE / "templates"))
-    templates.env.filters.update(ago=_ago, size=_size, dur=_dur)
+    templates.env.filters.update(ago=_ago, size=_size, dur=_dur, emulator=_emulator)
 
     def page(request: Request, name: str, **ctx) -> HTMLResponse:
         busy = db.one("SELECT id, label FROM runs WHERE status IN ('queued','running') ORDER BY id LIMIT 1")
@@ -428,6 +451,25 @@ def create_app(data_dir: Path = Path("mqa_data"), env_file: str = ".env") -> Fas
     def cancel_run(rid: int):
         jobs.cancel(rid)
         return _see_other(f"/runs/{rid}/")
+
+    @app.post("/runs/{rid}/delete")
+    def delete_run(rid: int, back: str = Form("runs")):
+        run = db.one("SELECT * FROM runs WHERE id=?", (rid,))
+        if not run:
+            raise HTTPException(404)
+        back = f"/projects/{run['project_id']}?tab={back if back in TABS else 'runs'}"
+        if run["status"] in ("queued", "running"):
+            return _see_other(back + "&err=" + _q("Cancel the run before deleting it"))
+        root = runner.RUNS_DIR.resolve()
+        for item in db.all("SELECT run_dir FROM run_items WHERE run_id=?", (rid,)):
+            if item["run_dir"]:
+                folder = Path(item["run_dir"]).resolve()
+                if root in folder.parents:   # only per-test folders inside runs/
+                    shutil.rmtree(folder, ignore_errors=True)
+        shutil.rmtree(data_dir / "runs" / str(rid), ignore_errors=True)
+        db.exec("DELETE FROM run_items WHERE run_id=?", (rid,))
+        db.exec("DELETE FROM runs WHERE id=?", (rid,))
+        return _see_other(back + "&msg=" + _q(f"Run #{rid} deleted"))
 
     @app.get("/runs/{rid}", include_in_schema=False)
     def run_no_slash(rid: int):

@@ -131,8 +131,32 @@ class Gmsaas:
                 print("  Genymotion: network error while starting; trying again...")
         raise CloudError("unreachable")
 
-    def adbconnect(self, uuid: str) -> str:
-        inst = self.run("instances", "adbconnect", uuid, timeout=180)["instance"]
+    def wait_online(self, uuid: str, timeout: float = 420, poll: float = 5) -> dict:
+        """Wait until the instance reports state ONLINE. `instances start` normally returns once the
+        device is up, but an instance reused after a network error may still be booting."""
+        deadline = time.monotonic() + timeout
+        state = "unknown"
+        while time.monotonic() < deadline:
+            inst = next((i for i in self.list_instances() if i.get("uuid") == uuid), None)
+            state = (inst or {}).get("state", "MISSING")
+            if state == "ONLINE":
+                return inst  # type: ignore[return-value]
+            if state in ("DELETED", "DELETING", "ERROR", "MISSING", "RECYCLED"):
+                raise CloudError(f"Genymotion instance {uuid} is {state}; it cannot be used")
+            print(f"  Genymotion: device is {state.lower()}, waiting...")
+            time.sleep(poll)
+        raise CloudError(f"Genymotion instance {uuid} was not online after {int(timeout)} s (last state {state})")
+
+    def adbconnect(self, uuid: str, attempts: int = 4) -> str:
+        for attempt in range(attempts):
+            try:
+                inst = self.run("instances", "adbconnect", uuid, timeout=180)["instance"]
+                break
+            except CloudError as e:
+                if "not started yet" not in str(e).lower() or attempt == attempts - 1:
+                    raise
+                print("  Genymotion: device not ready for ADB yet, retrying...")
+                time.sleep(10)
         serial = inst.get("adb_serial") or ""
         if not serial or serial == "0":
             raise CloudError(f"adbconnect returned no ADB serial: {inst}")
@@ -195,6 +219,8 @@ def cloud_device(settings: Settings, max_minutes: int = 15) -> Iterator[tuple[st
             raise
         uuid = inst["uuid"]
         timer.start()
+        if inst.get("state") != "ONLINE":
+            gm.wait_online(uuid)
         serial = gm.adbconnect(uuid)
         print(f"Cloud device ready: {serial}")
         yield serial, expired

@@ -1,0 +1,11 @@
+name: wirky-connect-13-notifications
+app: { package: com.wirkygroup.connect }
+clear_data: false
+max_steps: 9
+steps: |
+  The app is WIRKY Connect, in French. If a loading indicator or the text "Chargement…" shows, wait.
+  If the "Connexion" screen shows, log in first: type ${WIRKY_TEST_EMAIL} in "Email", ${WIRKY_TEST_PASSWORD} in "Mot de passe", tap "Se connecter", and if a screen titled "Vos données" appears, tap "J'ai lu et j'accepte".
+  1. Tap the "Accueil" tab.
+  2. Tap the bell button "Notifications" at the top right.
+  Check that a screen titled "Notifications" is shown, with a list of notifications or an empty-state message.
+  Fail if an error message appears.

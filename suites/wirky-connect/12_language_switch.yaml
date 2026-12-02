@@ -1,0 +1,13 @@
+name: wirky-connect-12-language-switch
+app: { package: com.wirkygroup.connect }
+clear_data: false
+max_steps: 15
+steps: |
+  The app is WIRKY Connect, in French. If a loading indicator or the text "Chargement…" shows, wait.
+  If the "Connexion" screen shows, log in first: type ${WIRKY_TEST_EMAIL} in "Email", ${WIRKY_TEST_PASSWORD} in "Mot de passe", tap "Se connecter", and if a screen titled "Vos données" appears, tap "J'ai lu et j'accepte".
+  1. Tap the "Profil" tab.
+  2. Scroll to "Langue" and tap "English".
+  Check that the bottom tabs read "Home", "Requests", "Events", "Clubs" and "Profile".
+  3. Tap "Français".
+  Check that the bottom tabs read "Accueil", "Demandes", "Événements", "Clubs" and "Profil".
+  Fail if an error message appears.

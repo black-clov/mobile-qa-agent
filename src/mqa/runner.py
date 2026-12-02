@@ -24,6 +24,19 @@ log = logging.getLogger("mqa.runner")
 RUNS_DIR = Path("runs")
 
 
+def _device_props(device) -> dict:
+    """Phone model and Android version, for the live page and the dashboard's run list (best effort)."""
+    props = {}
+    for key, prop in (("model", "ro.product.model"), ("android", "ro.build.version.release")):
+        try:
+            value = device.shell("getprop", prop).strip()
+        except Exception:  # noqa: BLE001 - informational only, never fails a run
+            value = ""
+        if value:
+            props[key] = value
+    return props
+
+
 def _slug(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9_-]+", "-", name).strip("-")[:60] or "test"
 
@@ -121,6 +134,7 @@ def run_tests(
                     "provider": "Genymotion SaaS" if cloud else "Local device (ADB)",
                     "recipe": settings.genymotion_recipe if cloud else "",
                     "max_minutes": max_minutes if cloud else None,
+                    **_device_props(device),
                 })
             try:
                 for i, test in enumerate(tests, 1):

@@ -69,6 +69,27 @@ def test_start_reuses_instance_created_despite_network_error(gm, monkeypatch):
     assert inst["uuid"] == "u9" and fake.calls.count("instances start") == 1
 
 
+def test_wait_online_then_adbconnect_retries_not_started(gm, monkeypatch):
+    listing = lambda state: (0, json.dumps({"instances": [{"uuid": "u5", "state": state}]}))  # noqa: E731
+    fake = FakeGmsaas({
+        "instances list": [listing("BOOTING"), listing("BOOTING"), listing("ONLINE")],
+        "instances adbconnect": [(1, json.dumps({"error": {"message": "Error: instance 'u5' is not started yet."}})),
+                                 (0, json.dumps({"instance": {"uuid": "u5", "adb_serial": "localhost:5555"}}))],
+    })
+    monkeypatch.setattr(cloud.subprocess, "run", fake)
+    assert gm.wait_online("u5")["state"] == "ONLINE"
+    assert fake.calls.count("instances list") == 3
+    assert gm.adbconnect("u5") == "localhost:5555"
+    assert fake.calls.count("instances adbconnect") == 2
+
+
+def test_wait_online_gives_up_on_dead_instance(gm, monkeypatch):
+    fake = FakeGmsaas({"instances list": [(0, json.dumps({"instances": [{"uuid": "u6", "state": "ERROR"}]}))]})
+    monkeypatch.setattr(cloud.subprocess, "run", fake)
+    with pytest.raises(CloudError, match="ERROR"):
+        gm.wait_online("u6")
+
+
 def test_start_retries_only_when_no_instance_exists(gm, monkeypatch):
     fake = FakeGmsaas({
         "instances start": [(15, SSL_FAIL), (0, json.dumps({"instance": {"uuid": "u2", "name": "mqa-y"}}))],

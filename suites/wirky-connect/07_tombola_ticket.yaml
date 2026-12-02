@@ -1,0 +1,13 @@
+name: wirky-connect-07-tombola-ticket
+app: { package: com.wirkygroup.connect }
+clear_data: false
+max_steps: 12
+steps: |
+  The app is WIRKY Connect, in French. If a loading indicator or the text "Chargement…" shows, wait.
+  If the "Connexion" screen shows, log in first: type ${WIRKY_TEST_EMAIL} in "Email", ${WIRKY_TEST_PASSWORD} in "Mot de passe", tap "Se connecter", and if a screen titled "Vos données" appears, tap "J'ai lu et j'accepte".
+  1. Tap the "Événements" tab.
+  2. Tap "Tombola de fin d’année, Ticket 0001".
+  Check that the text "Vous participez, Omar !" is visible.
+  Check that the ticket number "0001" is visible.
+  Check that the prize "Une tablette (lot de démonstration)" is visible.
+  Fail if an error message appears.

@@ -14,6 +14,13 @@
   <button class="link" title="Run on the local device with the latest APK">Run</button>
 </form>
 {%- endmacro %}
+{% macro delete_run(r, back) -%}
+{% if r.status not in ("queued", "running") %}
+<form method="post" action="/runs/{{ r.id }}/delete" style="margin:0"
+      onsubmit='return confirm({{ ("Delete run #" ~ r.id ~ " (" ~ r.label ~ ")?\n\nIts reports, screenshots and recordings will be deleted too. This cannot be undone.")|tojson }})'>
+  <input type="hidden" name="back" value="{{ back }}"><button class="link danger">Delete</button></form>
+{% endif %}
+{%- endmacro %}
 <h1>{{ p.name }}</h1>
 <p class="sub">{{ p.package or "Package not set yet: upload an APK" }}{% if p.description %} · {{ p.description }}{% endif %}</p>
 
@@ -54,11 +61,12 @@
 <div class="card">
   <h2>Recent runs</h2>
   {% if runs %}
-  <table><tr><th>#</th><th>What</th><th>Status</th><th>Result</th><th class="hide-sm">When</th></tr>
+  <table><tr><th>#</th><th>What</th><th>Status</th><th>Result</th><th>Emulator type</th><th class="hide-sm">When</th><th></th></tr>
   {% for r in runs[:6] %}
   <tr><td><a href="/runs/{{ r.id }}/">{{ r.id }}</a></td><td>{{ r.label }}</td>
       <td><span class="badge {{ r.status }}">{{ r.status }}</span></td>
-      <td class="num">{{ r.passed }}/{{ r.total }}</td><td class="muted hide-sm">{{ r.created_at|ago }}</td></tr>
+      <td class="num">{{ r.passed }}/{{ r.total }}</td><td class="small">{{ r|emulator }}</td>
+      <td class="muted hide-sm">{{ r.created_at|ago }}</td><td>{{ delete_run(r, "overview") }}</td></tr>
   {% endfor %}</table>
   {% else %}<p class="empty">No runs yet. Pick something above and press Run.</p>{% endif %}
 </div>
@@ -152,13 +160,14 @@
 {% elif tab == "runs" %}
 {% if runs %}
 <div class="card" style="padding:4px 8px"><table>
-  <tr><th>#</th><th>What</th><th>Status</th><th>Passed</th><th class="hide-sm">Device</th><th class="hide-sm">Time</th><th>AI cost</th><th>When</th></tr>
+  <tr><th>#</th><th>What</th><th>Status</th><th>Passed</th><th>Emulator type</th><th class="hide-sm">Time</th><th>AI cost</th><th>When</th><th></th></tr>
   {% for r in runs %}
   <tr><td><a href="/runs/{{ r.id }}/">{{ r.id }}</a></td><td><a href="/runs/{{ r.id }}/">{{ r.label }}</a>
         {% if r.error %}<div class="small" style="color:var(--bad)">{{ r.error[:160] }}</div>{% endif %}</td>
       <td><span class="badge {{ r.status }}">{{ r.status }}</span></td><td class="num">{{ r.passed }}/{{ r.total }}</td>
-      <td class="hide-sm">{{ r.device_mode }}</td><td class="num hide-sm">{{ r|dur }}</td>
-      <td class="num">${{ "%.4f"|format(r.cost_usd or 0) }}</td><td class="muted">{{ r.created_at|ago }}</td></tr>
+      <td class="small">{{ r|emulator }}</td><td class="num hide-sm">{{ r|dur }}</td>
+      <td class="num">${{ "%.4f"|format(r.cost_usd or 0) }}</td><td class="muted">{{ r.created_at|ago }}</td>
+      <td>{{ delete_run(r, "runs") }}</td></tr>
   {% endfor %}</table></div>
 {% else %}<p class="empty">No runs yet.</p>{% endif %}
 
