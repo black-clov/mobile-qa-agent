@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -37,6 +38,12 @@ TEMPLATE = """<!doctype html>
  .note { color:var(--err); font-size:13px; }
  code { font-size:12px; background:var(--bg); padding:6px 8px; display:block; border-radius:6px; overflow-x:auto; white-space:pre-wrap; word-break:break-word; }
  video { width:100%; max-width:360px; border-radius:8px; }
+ .els { margin-top:10px; } .els summary { cursor:pointer; color:var(--ai); font-size:13px; font-weight:600; }
+ .ellist { list-style:none; margin:6px 0 0; padding:8px; background:var(--bg); border-radius:6px; max-height:360px; overflow:auto;
+           font:12px/1.5 ui-monospace, Consolas, monospace; }
+ .ellist li { white-space:pre-wrap; word-break:break-word; padding:1px 4px; border-radius:4px; }
+ .ellist li.picked { background:var(--ai); color:#fff; font-weight:700; }
+ .ellist .tick { margin-right:6px; }
  @media (max-width: 640px) { .step { grid-template-columns: 1fr; } .step img { max-width:260px; } }
 </style></head>
 <body><main>
@@ -63,6 +70,14 @@ TEMPLATE = """<!doctype html>
    {% if s.reason %}<p>{{ s.reason }}</p>{% endif %}
    {% if s.note %}<p class="note">{{ s.note }}</p>{% endif %}
    <code>{{ s.action | tojson }}</code>
+   {% set e = els.get(s.n) %}
+   {% if e %}
+   <details class="els"{% if r.status != 'passed' and loop.last %} open{% endif %}>
+    <summary>Screen elements ({{ e.count }}){% if s.target is not none %} · acted on [{{ s.target }}]{% endif %}</summary>
+    <p class="meta">The numbered list the AI received with this screenshot. Positions are in AI-image pixels.</p>
+    <ol class="ellist">{% for ln in e.lines %}<li{% if ln.picked %} class="picked"{% endif %}>{% if ln.picked %}<span class="tick">&#10003;</span>{% endif %}{{ ln.text }}</li>{% endfor %}</ol>
+   </details>
+   {% endif %}
   </div>
  </div>
  {% endfor %}
@@ -73,11 +88,33 @@ _env = Environment(autoescape=select_autoescape(default=True, default_for_string
 _template = _env.from_string(TEMPLATE)
 
 
+_INDEX = re.compile(r"^\[(\d+)\]")
+
+
+def _step_elements(result: TestResult, run_dir: Path) -> dict[int, dict]:
+    """Per step: the numbered element list the AI saw (already redacted), and whether each line was acted on."""
+    out = {}
+    for s in result.steps:
+        path = Path(s.elements) if s.elements else run_dir / f"step_{s.n:02d}" / "elements.txt"
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        lines = []
+        for line in text.splitlines():
+            m = _INDEX.match(line)
+            lines.append({"text": line, "picked": bool(m) and s.target is not None and int(m.group(1)) == s.target})
+        count = sum(1 for ln in lines if _INDEX.match(ln["text"]))
+        out[s.n] = {"lines": lines, "count": count}
+    return out
+
+
 def write_report(result: TestResult) -> Path:
     run_dir = Path(result.run_dir)
     run_dir.mkdir(parents=True, exist_ok=True)
     (run_dir / "results.json").write_text(json.dumps(result.to_dict(), indent=2, default=str), encoding="utf-8")
-    html = _template.render(r=result, replayed=result.replayed_steps, generated=datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+    html = _template.render(r=result, replayed=result.replayed_steps, els=_step_elements(result, run_dir),
+                            generated=datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
     path = run_dir / "report.html"
     path.write_text(html, encoding="utf-8")
     return path

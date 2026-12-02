@@ -161,6 +161,9 @@ def test_run_through_queue_with_live_state(client, monkeypatch):
     assert st["run"]["status"] == "finished" and st["totals"]["passed"] == 2
     report = st["tests"][0]["report"]
     assert report.startswith("/artifacts/") and client.get(report).status_code == 200
+    step1 = st["tests"][0]["steps"][0]
+    assert step1["target"] == 0 and step1["elements"].startswith("/artifacts/")
+    assert client.get(step1["elements"]).text.startswith("[0]")
     html = client.get(f"/runs/{rid}/").text
     assert f"Run #{rid}" in html and "Cancel run" not in html
     assert "passed" in client.get(f"/projects/{pid}?tab=runs").text

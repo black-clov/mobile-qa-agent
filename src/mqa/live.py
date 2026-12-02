@@ -165,9 +165,19 @@ class LiveMonitor:
             t = self.state["tests"][i - 1]
             t["steps"].append({"n": s["n"], "mode": s["mode"], "type": s["action"].get("type", ""),
                                "description": s["description"], "reason": s["reason"],
-                               "tokens": s["tokens"], "cost_usd": s["cost_usd"], "t": time.time()})
+                               "tokens": s["tokens"], "cost_usd": s["cost_usd"], "t": time.time(),
+                               "elements": self._url(s.get("elements", "")), "target": s.get("target")})
             t["tokens"] += s["tokens"]
             t["cost_usd"] += s["cost_usd"]
+
+    def _url(self, path: str) -> Optional[str]:
+        """URL of a file inside runs_dir (served by this page), or None if it is elsewhere."""
+        if not path:
+            return None
+        try:
+            return self.report_prefix + Path(path).resolve().relative_to(self.runs_dir.resolve()).as_posix()
+        except ValueError:
+            return None
 
     def test_finished(self, i: int, result: Any) -> None:
         report = None

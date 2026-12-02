@@ -125,6 +125,8 @@ class StepRecord:
     duration_s: float = 0.0
     screenshot: str = ""   # path relative to the run folder
     note: str = ""
+    elements: str = ""     # path of this step's elements.txt (the numbered list the AI saw)
+    target: Optional[int] = None  # index of the element the step acted on (None: coordinates or no target)
 
 
 @dataclass

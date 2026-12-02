@@ -201,6 +201,7 @@ def run_test(
                 n=n, mode=mode, action=shown, description=action.type,
                 reason=hide(action.reason), tokens=decision_usage.total_tokens, cost_usd=decision_usage.cost_usd,
                 screenshot=f"step_{n:02d}/screenshot.png", note=hide(note),
+                elements=str(step_dir / "elements.txt"),
             )
 
             if action.type in ("done", "fail"):
@@ -211,6 +212,7 @@ def run_test(
                 try:
                     desc, target, pt = execute(device, screen, action)
                     record.description = hide(desc)
+                    record.target = target.index if target is not None else None
                     if action.type != "wait":
                         step = make_replay_step(action, screen, target, pt, hide)
                         step.action = {k: hide(v) if isinstance(v, str) else v for k, v in step.action.items()}

@@ -98,6 +98,11 @@ def test_ai_run_then_replay_then_self_heal(test_file, tmp_path):
     assert json.loads((run_dir / "results.json").read_text())["status"] == "passed"
     html = (run_dir / "report.html").read_text(encoding="utf-8")
     assert "PASSED" in html and "Home screen is visible again" in html
+    # Step 1 tapped element [0] (Settings): its list is in the report, folded, with that line highlighted.
+    assert r1.steps[0].target == 0 and r1.steps[1].target is None
+    assert "Screen elements (" in html and "acted on [0]" in html
+    assert '<li class="picked"><span class="tick">&#10003;</span>[0]' in html
+    assert "<details class=\"els\" open" not in html   # passed: all lists closed
 
     replay_file = tmp_path / "open_settings.replay.yaml"
     script = yaml.safe_load(replay_file.read_text())
@@ -134,6 +139,8 @@ def test_fail_verdict_and_no_replay_saved(test_file, tmp_path):
     r = runner.run_one(FakeDevice(), test_file, LLMClient(p), "m")
     assert r.status == "failed" and "Welcome" in r.verdict
     assert not (tmp_path / "open_settings.replay.yaml").exists()
+    html = Path(r.run_dir, "report.html").read_text(encoding="utf-8")
+    assert '<details class="els" open>' in html   # failed: the last step's list is opened
 
 
 def test_stuck_detection(test_file):

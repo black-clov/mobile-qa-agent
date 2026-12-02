@@ -61,6 +61,11 @@ dt { color: var(--muted); } dd { margin: 0; overflow-wrap: anywhere; }
 .tag { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: var(--chip);
        color: var(--muted); margin-right: 6px; }
 .tag.ai { color: var(--accent); } .tag.replay { color: var(--warn); }
+.els { margin-top: 4px; } .els summary { cursor: pointer; color: var(--accent); font-size: 12px; font-weight: 600; }
+.ellist { list-style: none; margin: 6px 0 0; padding: 6px; background: var(--chip); border-radius: 6px; max-height: 300px;
+          overflow: auto; font: 11.5px/1.5 ui-monospace, Consolas, monospace; }
+.ellist li { border: 0; padding: 1px 4px; border-radius: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ellist li.picked { background: var(--accent); color: #fff; font-weight: 700; }
 .verdict { margin-top: 10px; padding: 10px; border-radius: 8px; background: var(--chip); overflow-wrap: anywhere; }
 .muted { color: var(--muted); }
 @media (max-width: 1100px) {
@@ -118,6 +123,30 @@ const pretty = (s) => String(s ?? "").replaceAll("${MQA_RUN_ID}", "<run-id>")
 const icon = {passed: "✓", failed: "✗", error: "!", running: "●", pending: "○"};
 const mmss = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 let selected = null, lastStepCount = -1, lastSelected = null;
+const openEls = new Set(), elsCache = new Map();   // element lists the viewer opened, and their text
+
+function elsHtml(url, target) {
+  const text = elsCache.get(url);
+  if (text === undefined) return `<div class="muted">Loading…</div>`;
+  if (text === null) return `<div class="muted">Element list not available.</div>`;
+  const items = text.split("\n").filter(Boolean).map(line => {
+    const m = line.match(/^\[(\d+)\]/), picked = m && String(target) !== "" && +m[1] === +target;
+    return `<li${picked ? ' class="picked"' : ""}>${picked ? "✓ " : ""}${esc(pretty(line))}</li>`;
+  });
+  return `<div class="muted" style="font-size:11px">The numbered list the AI received. Positions are in AI-image pixels.</div><ol class="ellist">${items.join("")}</ol>`;
+}
+
+async function toggleEls(d) {
+  const url = d.dataset.url, body = d.querySelector(".elbody");
+  if (!d.open) { openEls.delete(url); return; }
+  openEls.add(url);
+  if (!elsCache.has(url)) {
+    body.innerHTML = elsHtml(url, d.dataset.target);
+    try { const r = await fetch(url, {cache: "no-store"}); elsCache.set(url, r.ok ? await r.text() : null); }
+    catch { elsCache.set(url, null); }
+  }
+  body.innerHTML = elsHtml(url, d.dataset.target);
+}
 
 function render(st) {
   const run = st.run, tot = st.totals;
@@ -153,15 +182,20 @@ function render(st) {
   const t = st.tests[(selected || 1) - 1];
   if (!t) return;
   $("stepsTitle").textContent = `Steps · ${t.name}`;
-  if (t.steps.length !== lastStepCount || t.status !== "running") {
+  const stepsKey = `${t.i}:${t.steps.length}:${t.status}`;
+  if (stepsKey !== lastStepCount) {
     const box = $("steps"), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
     box.innerHTML = t.steps.map(s => `
       <li class="${s.type === "done" ? "done" : s.type === "fail" ? "fail" : ""}">
         <div class="act"><span class="tag ${s.mode}">${s.n} · ${s.mode === "replay" ? "REPLAY" : "AI"}</span>${esc(pretty(s.description))}</div>
         ${s.reason ? `<div class="why">${esc(pretty(s.reason))}</div>` : ""}
+        ${s.elements ? `<details class="els" data-url="${esc(s.elements)}" data-target="${s.target ?? ""}"${openEls.has(s.elements) ? " open" : ""}>
+          <summary>Screen elements${s.target != null ? ` · acted on [${s.target}]` : ""}</summary>
+          <div class="elbody">${openEls.has(s.elements) ? elsHtml(s.elements, s.target) : ""}</div></details>` : ""}
       </li>`).join("") || `<li class="muted">${t.status === "pending" ? "Not started yet." : "Waiting for the first step…"}</li>`;
+    box.querySelectorAll("details.els").forEach(d => d.ontoggle = () => toggleEls(d));
     if (atBottom || t.status === "running") box.scrollTop = box.scrollHeight;
-    lastStepCount = t.steps.length;
+    lastStepCount = stepsKey;
   }
   const v = $("verdict");
   v.hidden = !t.verdict;
