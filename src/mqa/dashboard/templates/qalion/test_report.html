@@ -1,0 +1,147 @@
+{% extends "bare.html" if embed else "base.html" %}
+{%- import "_ds.html" as ds with context -%}
+{%- import "_dialogs.html" as dlg with context -%}
+{% block title %}{{ item.title }} · {{ run.id|ref }}{% endblock %}
+{% block crumbs %}
+<span class="shrink-0 select-none px-0.5 text-qa-line-strong max-md:hidden" aria-hidden="true">/</span>
+<a href="/app/p/{{ p.id }}/runs" class="inline-flex items-center gap-1.5 min-w-10 truncate rounded-qa-md px-1.5 py-[3px] no-underline transition-colors duration-150 hover:bg-qa-hover hover:text-qa-ink text-qa-ink-3 shrink-[2] max-md:hidden">{{ icon("run", "h-3.5 w-3.5 shrink-0 text-qa-ink-3") }}Test Runs</a>
+<span class="shrink-0 select-none px-0.5 text-qa-line-strong max-md:hidden" aria-hidden="true">/</span>
+<a href="/app/runs/{{ run.id }}" class="inline-flex items-center gap-1.5 min-w-10 truncate rounded-qa-md px-1.5 py-[3px] no-underline transition-colors duration-150 hover:bg-qa-hover hover:text-qa-ink text-qa-ink-3 tabular-nums">{{ run.id|ref }}</a>
+<span class="shrink-0 select-none px-0.5 text-qa-line-strong" aria-hidden="true">/</span>
+<span aria-current="page" class="inline-flex min-w-0 shrink items-center gap-1.5 truncate px-1.5 py-[3px] text-qa-ink font-medium">{{ ds.status(item.kind, "icon") }}<span class="min-w-0 truncate">#{{ item.position }} {{ item.title }}</span></span>
+{% endblock %}
+
+{% block page %}
+{%- set base = "/app/runs/" ~ run.id ~ "/tests/" -%}
+<div class="flex min-h-0 flex-1 flex-col overflow-y-auto bg-qa-surface dashboard-scroll" style="font-family: var(--font-platform)">
+  {%- set actions %}
+    {%- if not embed %}
+    <span class="inline-flex items-center gap-0.5">
+      {%- if prev_pos %}{{ ds.icon_button("chevron-left", "Previous test (#" ~ prev_pos ~ ")", href=base ~ prev_pos) }}{% endif %}
+      {%- if next_pos %}{{ ds.icon_button("chevron-right", "Next test (#" ~ next_pos ~ ")", href=base ~ next_pos) }}{% endif %}
+    </span>
+    {%- if item.case_id %}{{ ds.button("Rerun this case", "refresh", attrs='data-dialog-open="run-dialog" data-run-target="case:' ~ item.case_id ~ '"') }}{% endif %}
+    {{ ds.button("Run", "run", href="/app/runs/" ~ run.id) }}
+    {%- endif %}
+  {% endset %}
+  {%- if rep %}
+  {%- set replayed = rep.replayed_steps or 0 -%}
+  {%- set n_steps = rep.steps|length -%}
+  {% call ds.page_header(rep.name or item.title, badge=ds.status(item.kind, "badge"), actions=actions, meta=[
+      ds.entity("run", run.id|ref ~ " #" ~ item.position, "/app/runs/" ~ run.id ~ "?exec=" ~ item.position, mono=True),
+      ds.entity("smartphone", rep.device or run.device),
+      ds.entity("cpu", rep.model) if rep.model else None,
+      ds.entity("case", item.title, "/app/p/" ~ p.id ~ "/cases?case=" ~ item.case_id) if item.case_id else None,
+      "Started " ~ (run.created_at|ago)]) %}
+    <div class="flex flex-col gap-3">
+      {{ ds.alert("success" if item.kind == "passed" else ("info" if item.kind not in ("failed", "error") else "danger"), rep.verdict_html or "No verdict") }}
+      {{ ds.kpi_strip([
+        {"key": "steps", "label": "Steps", "value": n_steps|string, "aside": replayed|string ~ " replayed · " ~ (n_steps - replayed)|string ~ " AI"},
+        {"key": "duration", "label": "Duration", "value": rep.duration_s|dur if rep.duration_s else "0s"},
+        {"key": "tokens", "label": "Tokens", "value": "{:,}".format((rep.input_tokens or 0) + (rep.output_tokens or 0)), "aside": "{:,}".format(rep.input_tokens or 0) ~ " in / " ~ "{:,}".format(rep.output_tokens or 0) ~ " out"},
+        {"key": "cost", "label": "AI cost", "value": "$" ~ "%.4f"|format(rep.cost_usd or 0)},
+      ], "Execution at a glance") }}
+    </div>
+  {% endcall %}
+
+  <div class="qa-rp-grid {{ 'is-embed' if embed else '' }}">
+    {#- Steps #}
+    <section aria-label="Steps" class="qa-rp-steps">
+      {#- The test scenario, structured from the goal the AI received #}
+      {%- set o = rep.outline %}
+      <section class="qa-lv-card qa-rp-scenario" aria-label="Test scenario">
+        <header>{{ icon("target", "h-3.5 w-3.5 text-qa-ink-3") }}<span class="flex-1">Test scenario</span></header>
+        <div class="qa-rp-sc">
+          {%- if o.context %}
+          <div class="qa-rp-sc-block">
+            <h3>{{ "Before starting" if o.steps else "Instructions" }}</h3>
+            <ul class="qa-rp-sc-list">{% for c in o.context %}<li>{{ icon("info", "qa-rp-sc-ic text-qa-ink-3") }}<span>{{ c }}</span></li>{% endfor %}</ul>
+          </div>
+          {%- endif %}
+          {%- if o.steps %}
+          <div class="qa-rp-sc-block">
+            <h3>Steps</h3>
+            <ol class="qa-rp-sc-steps">
+              {%- for st in o.steps %}
+              <li><span class="qa-rp-sc-num">{{ loop.index }}</span>
+                <div class="min-w-0"><p>{{ st.text }}</p>
+                  {%- for sub in st.subs %}
+                  <p class="qa-rp-sc-sub is-{{ sub.kind }}">{{ icon("circle-check" if sub.kind == "check" else ("clock" if sub.kind == "wait" else "info"), "qa-rp-sc-ic") }}<span>{{ sub.text }}</span></p>
+                  {%- endfor %}
+                </div>
+              </li>
+              {%- endfor %}
+            </ol>
+          </div>
+          {%- endif %}
+          {%- if o.expected %}
+          <div class="qa-rp-sc-block"><h3>Expected result</h3><p class="qa-rp-sc-exp">{{ icon("flag", "qa-rp-sc-ic text-qa-ok") }}<span>{{ o.expected }}</span></p></div>
+          {%- endif %}
+          {%- if o.fails %}
+          <div class="qa-rp-sc-block"><h3>The test fails if</h3>
+            <ul class="qa-rp-sc-list">{% for f in o.fails %}<li>{{ icon("circle-x", "qa-rp-sc-ic text-qa-fail") }}<span>{{ f }}</span></li>{% endfor %}</ul>
+          </div>
+          {%- endif %}
+        </div>
+      </section>
+
+      <h2 class="qa-rp-h mt-2">{{ icon("list-ordered", "h-3.5 w-3.5 text-qa-ink-3") }}Steps <span class="tabular-nums text-qa-ink-3">{{ n_steps }}</span></h2>
+      {%- for s in rep.steps %}
+      {%- set atype = (s.action or {}).get("type", "") -%}
+      <article class="qa-rp-step{{ ' done' if atype == 'done' else (' fail' if atype == 'fail' else '') }}" id="step-{{ s.n }}">
+        {%- if s.shot %}
+        <a href="{{ s.shot }}" class="qa-rp-shot" data-view="shot" data-view-title="Step {{ s.n }}" data-view-caption="{{ s.plain.title|striptags }}" aria-label="Enlarge the screenshot of step {{ s.n }}"><img src="{{ s.shot }}" alt="Screen before step {{ s.n }}" loading="lazy"></a>
+        {%- else %}<div class="qa-rp-shot is-empty">No screenshot</div>{% endif %}
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span class="text-qa-sm font-semibold">Step {{ s.n }}</span>
+            {%- if s.mode == "replay" %}
+            <span class="qa-lv-tag replay" data-tip="Repeated from an earlier passing run: fast, no AI cost">Replayed</span>
+            {%- else %}
+            <span class="qa-lv-tag ai" data-tip="The AI looked at the screen and chose this action">AI</span>
+            {%- endif %}
+            <span class="text-xs tabular-nums text-qa-ink-3">{{ s.duration_s|dur if s.duration_s else "0s" }}{% if s.cost_usd %} · ${{ "%.4f"|format(s.cost_usd) }}{% endif %}</span>
+          </div>
+          <p class="qa-lv-act mt-1.5">{{ s.plain.title }}</p>
+          {%- if s.reason %}<p class="qa-lv-why">{{ s.reason_html }}</p>{% endif %}
+          {%- if s.note %}<p class="qa-rp-note">{{ icon("triangle-alert", "h-3.5 w-3.5 shrink-0") }}<span>{{ s.note_html }}</span></p>{% endif %}
+          {%- if s.elements_lines and s.target is not none %}
+          <details class="qa-lv-els mt-2">
+            <summary>Screen elements{% if s.plain.element %} · used “{{ s.plain.element }}”{% endif %}</summary>
+            <div class="qa-lv-note">Everything the AI could see on this screen. The highlighted item is the one it used.</div>
+            <ol class="qa-lv-ellist">{% for ln in s.elements_lines %}<li{% if ln.picked %} class="picked"{% endif %}>{% if ln.picked %}✓ {% endif %}{{ ln.text }}</li>{% endfor %}</ol>
+          </details>
+          {%- endif %}
+        </div>
+      </article>
+      {%- else %}
+      {{ ds.empty_state("list-ordered", "No steps", "The agent did not act in this execution.", "sm") }}
+      {%- endfor %}
+    </section>
+
+    {#- Goal and recording #}
+    <aside class="qa-rp-aside">
+      {%- if rep.video_url %}
+      <section class="qa-lv-card">
+        <header>{{ icon("video", "h-3.5 w-3.5 text-qa-ink-3") }}<span class="flex-1">Recording</span>{{ ds.icon_button("maximize-2", "Enlarge the recording", "sm", href=rep.video_url, attrs='data-view="video" data-view-title="Recording"') }}</header>
+        <div class="p-3"><video src="{{ rep.video_url }}" controls controlslist="nofullscreen nodownload" disablepictureinpicture preload="metadata" class="qa-rp-video"></video></div>
+      </section>
+      {%- endif %}
+      <section class="qa-lv-card">
+        <header>{{ icon("info", "h-3.5 w-3.5 text-qa-ink-3") }}<span class="flex-1">Details</span></header>
+        <dl class="qa-lv-dl px-3 pb-3">
+          <dt>Device</dt><dd>{{ run.device }}</dd>
+          {%- if rep.model %}<dt>AI model</dt><dd>{{ rep.model }}</dd>{% endif %}
+          {%- if item.case_id %}<dt>Test case</dt><dd><a class="text-qa-accent-ink no-underline hover:underline" href="/app/p/{{ p.id }}/cases?case={{ item.case_id }}">{{ item.title }}</a></dd>{% endif %}
+          <dt>Steps</dt><dd>{{ n_steps }} ({{ replayed }} replayed, {{ n_steps - replayed }} by the AI)</dd>
+        </dl>
+      </section>
+    </aside>
+  </div>
+  {%- else %}
+  {% call ds.page_header(item.title, badge=ds.status(item.kind, "badge"), actions=actions, meta=[ds.entity("run", run.id|ref ~ " #" ~ item.position, "/app/runs/" ~ run.id, mono=True)]) %}{% endcall %}
+  {{ ds.empty_state("file-text", "No report yet", "The report is written when this execution ends." if item.kind in ("pending", "running", "queued") else "This execution has no saved results.") }}
+  {%- endif %}
+</div>
+{% endblock %}
+{% block dialogs %}{% if not embed %}{{ dlg.run_dialog(p, l_suites, l_cases, l_apks) }}{% endif %}{% endblock %}

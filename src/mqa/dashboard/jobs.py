@@ -95,7 +95,7 @@ class RunManager:
                 raise ValueError(f"Test case {item['case_id']} ('{item['title']}') was deleted.")
             app = {"package": package} if package else {}
             if apk and idx == 0:
-                app["apk"] = str(Path(apk["path"]).resolve())  # install once, before the first test
+                app["apk"] = str(Path(apk["path"].replace("\\", "/")).resolve())  # install once, before the first test
             path = folder / f"case_{case['id']}.yaml"   # stable path: keeps this case's replay file
             path.write_text(yaml.safe_dump({"name": case["title"], "app": app, "steps": compose_goal(case),
                                             "max_steps": int(case["max_steps"] or 25),

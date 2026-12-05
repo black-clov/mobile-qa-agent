@@ -10,8 +10,8 @@ steps: |
   3. Scroll down to the match "Match à cinq".
   Check that the match shows a pitch with "Équipe A · 1/5" and "Équipe B · 1/5".
   4. Tap "Je ne viens pas · Match à cinq".
-  Check that the first name "Omar" is now listed under "Je ne viens pas" and the pitch shows "Équipe B · 0/5".
+  Check that the first name "Othmane" is now listed under "Je ne viens pas" and the pitch shows "Équipe B · 0/5".
   5. Tap "Je viens · Match à cinq".
   Wait 3 seconds for the screen to settle.
-  Check that the first name "Omar" is listed under "Je viens" again and the pitch shows "Équipe A · 1/5" and "Équipe B · 1/5".
+  Check that the first name "Othmane" is listed under "Je viens" again and the pitch shows "Équipe A · 1/5" and "Équipe B · 1/5".
   Fail if an error message appears.

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{%- import "_ds.html" as ds with context -%}
+{% block title %}{{ c.title or "New test case" }}{% endblock %}
+{% block crumbs %}
+<span class="shrink-0 select-none px-0.5 text-qa-line-strong max-md:hidden" aria-hidden="true">/</span>
+<a href="/app/p/{{ p.id }}/cases" class="inline-flex items-center gap-1.5 min-w-10 truncate rounded-qa-md px-1.5 py-[3px] no-underline transition-colors duration-150 hover:bg-qa-hover hover:text-qa-ink text-qa-ink-3 shrink-[2] max-md:hidden">{{ icon("case", "h-3.5 w-3.5 shrink-0 text-qa-ink-3") }}Test Cases</a>
+<span class="shrink-0 select-none px-0.5 text-qa-line-strong max-md:hidden" aria-hidden="true">/</span>
+<span aria-current="page" class="inline-flex min-w-0 shrink items-center gap-1.5 truncate px-1.5 py-[3px] text-qa-ink font-medium"><span class="min-w-0 truncate">{{ c.title or "New test case" }}</span></span>
+{% endblock %}
+
+{% block page %}
+{%- set back = ("/app/p/" ~ p.id ~ "/cases" ~ (("?case=" ~ c.id) if c.id else "")) -%}
+<form method="post" action="{{ ('/cases/' ~ c.id) if c.id else ('/projects/' ~ p.id ~ '/cases') }}" class="flex min-h-0 flex-1 flex-col" style="font-family: var(--font-platform)">
+  <input type="hidden" name="next" value="{{ ('/app/p/' ~ p.id ~ '/cases?case=' ~ c.id) if c.id else ('/app/p/' ~ p.id ~ '/cases?case={cid}') }}">
+  {%- set actions %}
+    {{ ds.button("Cancel", href=back) }}
+    {{ ds.button("Save" if c.id else "Create case", "check", "primary", type="submit") }}
+  {% endset %}
+  {{ ds.page_header(c.title or "New test case", meta=["Plain English: the agent reads it and drives the app on a device", ("Edited " ~ (c.updated_at|ago)) if c.updated_at else None], actions=actions) }}
+  <div class="dashboard-scroll min-h-0 flex-1 overflow-y-auto">
+    <div class="mx-auto grid w-full max-w-5xl gap-6 px-4 py-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div class="flex min-w-0 flex-col gap-5">
+        <div>
+          <label class="{{ ds.FIELD_LABEL }}" for="f-title">Title</label>
+          <input id="f-title" name="title" required value="{{ c.title }}" class="{{ ds.FIELD_INPUT }}" placeholder="e.g. Login with a wrong password shows an error" autofocus>
+        </div>
+        <div>
+          <label class="{{ ds.FIELD_LABEL }}" for="f-pre">Preconditions</label>
+          <textarea id="f-pre" name="preconditions" rows="2" class="{{ ds.FIELD_TEXTAREA }}" placeholder="State the app must be in before step 1 (optional)">{{ c.preconditions }}</textarea>
+        </div>
+        <div>
+          <label class="{{ ds.FIELD_LABEL }}" for="f-steps">Steps</label>
+          <textarea id="f-steps" name="steps" rows="10" required class="{{ ds.FIELD_TEXTAREA }} font-qa-mono text-xs" placeholder="One step per line&#10;Open the app&#10;Tap 'Log in'&#10;Type test@example.com in the email field">{{ c.steps }}</textarea>
+          <p class="mt-1.5 text-xs text-qa-ink-3">One action per line, the way a tester would say it.</p>
+        </div>
+        <div>
+          <label class="{{ ds.FIELD_LABEL }}" for="f-exp">Expected result</label>
+          <textarea id="f-exp" name="expected" rows="3" class="{{ ds.FIELD_TEXTAREA }}" placeholder="What must be on screen for the case to pass">{{ c.expected }}</textarea>
+        </div>
+        <div>
+          <label class="{{ ds.FIELD_LABEL }}" for="f-notes">Notes</label>
+          <textarea id="f-notes" name="notes" rows="2" class="{{ ds.FIELD_TEXTAREA }}" placeholder="For people, not sent to the AI">{{ c.notes }}</textarea>
+        </div>
+        {%- if preview %}
+        <details class="group rounded-qa-lg border border-qa-line" open>
+          <summary class="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-xs font-medium text-qa-ink-2">{{ icon("chevron-right", "h-3.5 w-3.5 transition-transform group-open:rotate-90") }}What the AI receives</summary>
+          <pre class="whitespace-pre-wrap border-t border-qa-line bg-qa-surface-2 px-3 py-2.5 font-qa-mono text-xs leading-relaxed text-qa-ink-2">{{ preview }}</pre>
+        </details>
+        {%- endif %}
+      </div>
+      <aside class="flex flex-col gap-4 rounded-qa-lg border border-qa-line bg-qa-surface-2 p-4 self-start">
+        <h2 class="text-xs font-medium text-qa-ink-3">Settings</h2>
+        <div>
+          <label class="{{ ds.FIELD_LABEL }}" for="f-prio">Priority</label>
+          <select id="f-prio" name="priority" class="{{ ds.FIELD_INPUT }}">
+            {% for pr in ("high", "medium", "low") %}<option value="{{ pr }}" {% if (c.priority or "medium") == pr %}selected{% endif %}>{{ pr|capitalize }}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="{{ ds.FIELD_LABEL }}" for="f-tags">Folders (tags)</label>
+          <input id="f-tags" name="tags" value="{{ c.tags }}" class="{{ ds.FIELD_INPUT }}" placeholder="smoke, login">
+          <p class="mt-1.5 text-xs text-qa-ink-3">Comma-separated. Each tag is a folder in the Test Cases rail.</p>
+        </div>
+        <div>
+          <label class="{{ ds.FIELD_LABEL }}" for="f-max">Max agent steps</label>
+          <input id="f-max" name="max_steps" type="number" min="3" max="200" value="{{ c.max_steps }}" class="{{ ds.FIELD_INPUT }} tabular-nums">
+        </div>
+        <label class="inline-flex cursor-pointer items-start gap-2">{{ ds.checkbox("clear_data", "1", c.clear_data, "Fresh start") }}<span class="text-qa-sm">Fresh start<span class="block text-xs text-qa-ink-3">Clear the app's data before the case</span></span></label>
+      </aside>
+    </div>
+  </div>
+</form>
+{% endblock %}

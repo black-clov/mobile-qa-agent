@@ -1,0 +1,14 @@
+name: wirky-connect-00-setup-clean-state
+app: { package: com.wirkygroup.connect }
+clear_data: true
+max_steps: 30
+steps: |
+  SETUP, NOT A TEST: put the app in a clean state for the tests that follow. Do not report bugs and do not fail
+  because of wrong or broken text or language. Reply "done" once the state below is reached, and "fail" only if
+  you cannot reach it.
+  The app is WIRKY Connect. If a loading indicator shows, wait.
+  If the login screen shows ("Connexion" or "Sign in"): if "FR" is not selected at the top, tap "FR". Then type ${WIRKY_TEST_EMAIL} in "Email", ${WIRKY_TEST_PASSWORD} in the password field, tap the login button, and if a screen titled "Vos données" (or "Your data") appears, tap the accept button.
+  1. Tap the "Profil" tab (it may read "Profile" or "tabs.profile").
+  2. Scroll to "Langue" (or "Language") and tap "Français".
+  3. Tap the "Accueil" tab. Open the post of Yassine Berrada by tapping the post card itself (its author line or text): tapping the comment count does NOT open the comments. In the post, scroll down to see all comments. If any comment "Bienvenue Yassine, a bientot" by Othmane KAZOUZ is listed, delete each of them (tap its delete button and confirm).
+  Done when "Français" is selected in "Langue" and no comment "Bienvenue Yassine, a bientot" by Othmane KAZOUZ is left. On some builds the labels may stay broken even in French: that is fine for this setup.

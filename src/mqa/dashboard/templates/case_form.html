@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ "Edit" if c.id else "New" }} test case · {{ p.name }}{% endblock %}
-{% block crumbs %}/ <a href="/">Projects</a> / <a href="/projects/{{ p.id }}?tab=cases">{{ p.name }}</a> / {{ c.title or "New test case" }}{% endblock %}
+{% block crumbs %}/ <a href="/classic">Projects</a> / <a href="/projects/{{ p.id }}?tab=cases">{{ p.name }}</a> / {{ c.title or "New test case" }}{% endblock %}
 {% block content %}
 <h1>{{ "Edit test case" if c.id else "New test case" }}</h1>
 <p class="sub">Write it like instructions for a human tester. The AI agent reads the screen and does each step itself.</p>

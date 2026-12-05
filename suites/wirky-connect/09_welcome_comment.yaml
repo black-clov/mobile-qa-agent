@@ -9,7 +9,7 @@ steps: |
   2. On the post about "Yassine Berrada", tap "Dire bienvenue".
   3. In "Écrire un message de bienvenue…", type Bienvenue Yassine, a bientot
   4. Tap "Envoyer".
-  Check that the comment "Bienvenue Yassine, a bientot" is listed with the name "Omar Chraibi".
+  Check that the comment "Bienvenue Yassine, a bientot" is listed with the name "Othmane KAZOUZ".
   5. Tap "Supprimer · Bienvenue Yassine, a bientot".
   Check that the comment "Bienvenue Yassine, a bientot" is no longer visible.
   Fail if an error message appears.

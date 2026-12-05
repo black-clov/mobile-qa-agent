@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ p.name }} · mqa dashboard{% endblock %}
 {% block head %}{% if tab == "runs" and runs and runs[0].status in ("queued", "running") %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
-{% block crumbs %}/ <a href="/">Projects</a> / {{ p.name }}{% endblock %}
+{% block crumbs %}/ <a href="/classic">Projects</a> / {{ p.name }}{% endblock %}
 {% block content %}
 {% from "_upload.html" import apk_drop %}
 {% set latest_apk = apks[0] if apks else None %}
@@ -90,8 +90,8 @@
   <a class="btn primary" href="/projects/{{ p.id }}/cases/new">+ New test case</a>
   <details><summary>Import YAML tests</summary>
     <form method="post" action="/projects/{{ p.id }}/import" class="card" style="margin-top:8px">
-      <label>Folder or file <span class="hint">(e.g. suites\eidmaj)</span></label>
-      <input type="text" name="folder" required placeholder="suites\eidmaj">
+      <label>Folder or file <span class="hint">(e.g. suites\wirky-connect)</span></label>
+      <input type="text" name="folder" required placeholder="suites\wirky-connect">
       <label class="check"><input type="checkbox" name="make_suite" value="1" checked> Also create a suite in the same order</label>
       <p><button>Import</button></p>
     </form>
@@ -176,7 +176,7 @@
   <h2>Documentation</h2>
   <p class="muted small">Notes for this app: test accounts (never paste real passwords; use ${MQA_TEST_EMAIL} placeholders in test cases),
     environments, known issues, how to build the APK. Plain text or Markdown.</p>
-  <textarea class="tall" name="docs" placeholder="# Eidmaj&#10;&#10;## Test accounts&#10;...">{{ p.docs }}</textarea>
+  <textarea class="tall" name="docs" placeholder="# Wirky Connect&#10;&#10;## Test accounts&#10;...">{{ p.docs }}</textarea>
   <p><button class="primary">Save documentation</button></p>
 </form>
 {% endif %}

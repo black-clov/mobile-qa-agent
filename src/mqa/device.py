@@ -25,6 +25,23 @@ class AdbError(RuntimeError):
     """Any ADB failure (missing binary, offline device, command error, timeout)."""
 
 
+class AdbTimeout(AdbError):
+    """An adb command did not finish in time (busy host or device)."""
+
+
+# Commands that are safe to send twice: they read state or set it to the same value. Taps, swipes,
+# typing and key presses are NOT here: repeating them could act twice on the app.
+_SAFE_SHELL = {"am", "pm", "uiautomator", "wm", "getprop", "date", "dumpsys", "settings", "cat", "ls", "rm", "screencap"}
+
+
+def _safe_to_retry(args: tuple[str, ...]) -> bool:
+    if not args:
+        return False
+    if args[0] in ("exec-out", "pull", "get-state"):
+        return True
+    return args[0] == "shell" and len(args) > 1 and args[1] in _SAFE_SHELL
+
+
 def find_adb() -> str:
     """Locate the adb binary: PATH first, then ANDROID_HOME / ANDROID_SDK_ROOT, then the default SDK path."""
     found = shutil.which("adb")
@@ -71,13 +88,25 @@ def _run(cmd: list[str], timeout: float = DEFAULT_TIMEOUT, binary: bool = False)
     except FileNotFoundError:
         raise AdbError(f"Command not found: {cmd[0]}. Is Android platform-tools installed and on PATH?") from None
     except subprocess.TimeoutExpired:
-        raise AdbError(f"Timed out after {timeout}s: {' '.join(cmd)}") from None
+        raise AdbTimeout(f"Timed out after {timeout}s: {' '.join(cmd)}") from None
 
 
-def list_devices(adb: str | None = None) -> list[tuple[str, str]]:
+def server_args(server: str = "") -> list[str]:
+    """adb options to use another machine's adb server, from "host:port" (e.g. host.docker.internal:5037).
+
+    Empty means the default local server. Used when mqa runs in Docker and the emulator runs on the host."""
+    if not server:
+        return []
+    host, _, port = server.rpartition(":")
+    if not host:
+        host, port = server, ""
+    return ["-H", host, "-P", port or "5037"]
+
+
+def list_devices(adb: str | None = None, server: str = "") -> list[tuple[str, str]]:
     """Return [(serial, state)] from `adb devices`, e.g. ('emulator-5554', 'device')."""
     adb = adb or find_adb()
-    res = _run([adb, "devices"])
+    res = _run([adb, *server_args(server), "devices"])
     if res.returncode != 0:
         raise AdbError(f"adb devices failed: {res.stderr.strip()}")
     devices = []
@@ -88,9 +117,9 @@ def list_devices(adb: str | None = None) -> list[tuple[str, str]]:
     return devices
 
 
-def pick_serial(preferred: str = "", adb: str | None = None) -> str:
+def pick_serial(preferred: str = "", adb: str | None = None, server: str = "") -> str:
     """Choose the device to use: `preferred` if given, else the only online device."""
-    devices = list_devices(adb)
+    devices = list_devices(adb, server)
     online = [s for s, state in devices if state == "device"]
     if preferred:
         state = dict(devices).get(preferred)
@@ -108,16 +137,26 @@ def pick_serial(preferred: str = "", adb: str | None = None) -> str:
 
 
 class Device:
-    def __init__(self, serial: str, adb: str | None = None, timeout: float = DEFAULT_TIMEOUT):
+    def __init__(self, serial: str, adb: str | None = None, timeout: float = DEFAULT_TIMEOUT, server: str = ""):
         self.serial = serial
         self.adb = adb or find_adb()
-        self.timeout = timeout
+        self.server = server
+        self._base = [self.adb, *server_args(server)]
+        # Through another machine's adb server (Docker -> host emulator) commands are slower: allow more time.
+        self.timeout = timeout * 2 if server and timeout == DEFAULT_TIMEOUT else timeout
         self._recorder: subprocess.Popen | None = None
         self._recording_path: Path | None = None
 
     # -- low level ---------------------------------------------------------
     def _adb(self, *args: str, timeout: float | None = None, binary: bool = False, check: bool = True):
-        res = _run([self.adb, "-s", self.serial, *args], timeout=timeout or self.timeout, binary=binary)
+        cmd, limit = [*self._base, "-s", self.serial, *args], timeout or self.timeout
+        try:
+            res = _run(cmd, timeout=limit, binary=binary)
+        except AdbTimeout:
+            if not _safe_to_retry(args):
+                raise
+            log.warning("adb %s timed out after %ss; retrying once", " ".join(args[:3]), limit)
+            res = _run(cmd, timeout=limit * 2, binary=binary)
         if check and res.returncode != 0:
             err = res.stderr.decode(errors="replace") if binary else res.stderr
             err = (err or "").strip()
@@ -131,7 +170,7 @@ class Device:
 
     # -- API ---------------------------------------------------------------
     def list_devices(self) -> list[tuple[str, str]]:
-        return list_devices(self.adb)
+        return list_devices(self.adb, self.server)
 
     def install_apk(self, path: str | Path) -> None:
         path = Path(path)
@@ -193,8 +232,37 @@ class Device:
                 time.sleep(1)
         raise AdbError(f"uiautomator dump failed: {last_err}")
 
+    def keyboard_top(self) -> int | None:
+        """Top edge (device pixels) of the open on-screen keyboard, or None when it is closed."""
+        if not self.keyboard_shown():
+            return None
+        try:
+            out = self.shell("dumpsys", "window", "windows", timeout=15)
+        except AdbError:
+            return None
+        block = out.split("InputMethod}:", 1)[-1][:3000] if "InputMethod}:" in out else ""
+        m = re.search(r"touchable region=SkRegion\(((?:\(\d+,\d+,\d+,\d+\))+)\)", block)
+        if not m:
+            return None
+        tops = [int(t) for t in re.findall(r"\(\d+,(\d+),\d+,\d+\)", m.group(1))]
+        return min(tops) if tops else None
+
     def tap(self, x: int, y: int) -> None:
+        # A button hidden under the open keyboard: the tap would hit a key (e.g. add a "v" to the text).
+        # Close the keyboard first; the button is then back at the same place.
+        if y > self._height() * 0.4:
+            top = self.keyboard_top()
+            if top is not None and y >= top:
+                self.hide_keyboard()
         self.shell("input", "tap", str(int(x)), str(int(y)))
+
+    def _height(self) -> int:
+        if not getattr(self, "_size", None):
+            try:
+                self._size = self.screen_size()
+            except AdbError:
+                return 0
+        return self._size[1] or 0
 
     def type_text(self, text: str) -> None:
         if not text:
@@ -205,7 +273,24 @@ class Device:
         for i in range(0, len(text), 40):
             self.shell("input", "text", escape_input_text(text[i:i + 40]))
 
+    def keyboard_shown(self) -> bool:
+        """True when the on-screen keyboard is open."""
+        try:
+            return "mInputShown=true" in self.shell("dumpsys", "input_method", timeout=15)
+        except AdbError:
+            return False
+
+    def hide_keyboard(self) -> bool:
+        """Close the on-screen keyboard if it is open (Back only hides it). Returns True if it was open."""
+        if not self.keyboard_shown():
+            return False
+        self.press_back()
+        time.sleep(0.4)
+        return True
+
     def swipe(self, x1: int, y1: int, x2: int, y2: int, ms: int = 300) -> None:
+        # A swipe over an open keyboard is read as glide typing and writes words into the field.
+        self.hide_keyboard()
         self.shell("input", "swipe", *(str(int(v)) for v in (x1, y1, x2, y2, ms)))
 
     def press_back(self) -> None:
@@ -265,7 +350,7 @@ class Device:
         loop = (f"i=0; while [ ! -f {REMOTE_STOP_FLAG} ]; do "
                 f"{rec} {size_opt}{out} || {rec} {out} || break; i=$((i+1)); done")
         self._recorder = subprocess.Popen(
-            [self.adb, "-s", self.serial, "shell", loop],
+            [*self._base, "-s", self.serial, "shell", loop],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )

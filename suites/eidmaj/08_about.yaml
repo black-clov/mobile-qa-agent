@@ -1,8 +1,0 @@
-name: eidmaj-08-about
-app: { package: ma.eidmaj.app }
-max_steps: 15
-steps: |
-  The app is Eidmaj, in French, logged in. The server can be slow: wait while loading.
-  If the app is in Arabic, first switch it to French (tap "FR" in the dashboard header).
-  1. Open "À propos" (About Eidmaj).
-  2. Check that the page loads with real content and no connection error or error message.

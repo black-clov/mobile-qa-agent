@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
 import threading
 from contextlib import contextmanager
@@ -50,7 +51,9 @@ def acquire_device(settings: Settings, max_minutes: int = 15) -> Iterator[tuple[
         with cloud_device(settings, max_minutes) as (serial, expired):
             yield Device(serial), expired
     else:
-        yield Device(pick_serial(settings.device_serial)), None
+        # In Docker, MQA_LOCAL_ADB_SERVER points at the host's adb server, where the emulator is.
+        server = os.environ.get("MQA_LOCAL_ADB_SERVER", "").strip()
+        yield Device(pick_serial(settings.device_serial, server=server), server=server), None
 
 
 def prepare_app(device: Device, test: TestSpec) -> None:

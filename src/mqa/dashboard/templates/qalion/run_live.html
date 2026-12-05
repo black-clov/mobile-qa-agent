@@ -1,0 +1,294 @@
+{% extends "base.html" %}
+{%- import "_ds.html" as ds with context -%}
+{% block title %}{{ run.id|ref }} · Live{% endblock %}
+{% block crumbs %}
+<span class="shrink-0 select-none px-0.5 text-qa-line-strong max-md:hidden" aria-hidden="true">/</span>
+<a href="/app/p/{{ p.id }}/runs" class="inline-flex items-center gap-1.5 min-w-10 truncate rounded-qa-md px-1.5 py-[3px] no-underline transition-colors duration-150 hover:bg-qa-hover hover:text-qa-ink text-qa-ink-3 shrink-[2] max-md:hidden">{{ icon("run", "h-3.5 w-3.5 shrink-0 text-qa-ink-3") }}Test Runs</a>
+<span class="shrink-0 select-none px-0.5 text-qa-line-strong max-md:hidden" aria-hidden="true">/</span>
+<a href="/app/runs/{{ run.id }}" class="inline-flex items-center gap-1.5 min-w-10 truncate rounded-qa-md px-1.5 py-[3px] no-underline transition-colors duration-150 hover:bg-qa-hover hover:text-qa-ink text-qa-ink-3 tabular-nums">{{ run.id|ref }}</a>
+<span class="shrink-0 select-none px-0.5 text-qa-line-strong" aria-hidden="true">/</span>
+<span aria-current="page" class="inline-flex min-w-0 shrink items-center gap-1.5 px-1.5 py-[3px] text-qa-ink font-medium">{{ icon("monitor", "h-3.5 w-3.5 shrink-0 text-qa-ink-3") }}Live</span>
+{% endblock %}
+
+{%- macro tile(key, label, value, lead=None) -%}
+<div class="min-w-0 border-b border-r border-qa-line">
+  <div class="flex h-full min-h-18 min-w-0 flex-col justify-between gap-1 px-3.5 py-2.5 text-left">
+    <span class="truncate text-xs font-medium text-qa-ink-2">{{ label }}</span>
+    <span class="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+      {% if lead %}<span class="flex shrink-0 self-center">{{ lead }}</span>{% endif %}
+      <span data-kpi="{{ key }}" class="text-qa-stat font-semibold leading-7 tracking-[-0.02em] tabular-nums text-qa-ink">{{ value }}</span>
+      <span data-kpi-aside="{{ key }}" class="min-w-0 truncate text-xs text-qa-ink-2"></span>
+    </span>
+  </div>
+</div>
+{%- endmacro -%}
+
+{% block page %}
+{%- set live = run.kind in ("running", "queued") -%}
+<div class="flex min-h-0 flex-1 flex-col overflow-y-auto bg-qa-surface dashboard-scroll" style="font-family: var(--font-platform)"
+     data-lv data-run="{{ run.id }}" data-finished="{{ '0' if live else '1' }}">
+  {%- set badge %}<span data-lv-badge class="qa-live-badge {{ 'is-on' if live else ('is-passed' if run.kind == 'passed' else ('is-failed' if run.kind in ('failed', 'error') else '')) }}"><i></i><span>{{ "Live" if live else STATUS[run.kind][4] }}</span></span>{% endset %}
+  {%- set actions %}
+    {%- if live %}
+    <form method="post" action="/runs/{{ run.id }}/cancel" class="m-0 inline-flex" data-lv-stop><input type="hidden" name="next" value="/app/runs/{{ run.id }}/live">{{ ds.button("Stop run", "circle-stop", "danger", type="submit") }}</form>
+    {%- endif %}
+    {{ ds.button("Run details", "list-ordered", href="/app/runs/" ~ run.id) }}
+    {{ ds.row_menu([("Copy link", "link", "js", 'data-copy="/app/runs/' ~ run.id ~ '/live"'), ("Classic live page", "external-link", "href", "/runs/" ~ run.id ~ "/"), ("Pin to dock", "pin", "static", "")], next="/app/runs/" ~ run.id ~ "/live") }}
+  {% endset %}
+  {%- set plan_ref = ds.entity("plan", run.plan, "/app/plans/" ~ suite.id) if suite else ds.entity("case", run.plan) -%}
+  {%- set model %}<span class="inline-flex items-center gap-1.5">{{ icon("cpu", "h-3.5 w-3.5 shrink-0 text-qa-ink-3") }}<span data-lv-model>—</span></span>{% endset %}
+  {% call ds.page_header(run.id|ref, badge=badge, actions=actions, meta=[
+      plan_ref, ds.entity("smartphone", run.device),
+      ds.entity("package", ((apk.version_name or "?") ~ " (" ~ (apk.version_code or "?") ~ ")") if apk else "App already installed"),
+      model, "Started " ~ (run.created_at|ago), "Replay on" if run.use_replay else None]) %}
+    <div class="flex flex-col gap-3">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        <div class="min-w-48 flex-1"><div data-lv-bar class="flex w-full overflow-hidden rounded-full bg-qa-line" style="height:8px"></div></div>
+        <span data-lv-counts class="text-xs text-qa-ink-2"></span>
+      </div>
+      <section aria-label="Run at a glance" class="overflow-hidden rounded-qa-lg border border-qa-line bg-qa-surface">
+        <div class="-mb-px -mr-px grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+          {{ tile("passed", "Tests passed", (run.counts.get("passed", 0)|string) ~ " / " ~ run.total|string, ds.status("passed", "icon")) }}
+          {{ tile("failed", "Failed", ((run.counts.get("failed", 0) or 0) + (run.counts.get("error", 0) or 0))|string, ds.status("failed", "icon")) }}
+          {{ tile("progress", "Progress", run.done|string ~ " / " ~ run.total|string) }}
+          {{ tile("steps", "Agent steps", run["items"]|sum(attribute="steps")|string) }}
+          {{ tile("elapsed", "Elapsed", run.duration|dur if run.duration else "0:00") }}
+          {{ tile("cost", "AI cost", run.cost_usd|money) }}
+        </div>
+      </section>
+    </div>
+  {% endcall %}
+
+  <div class="qa-lv-grid">
+    {#- Device #}
+    <section class="qa-lv-card qa-lv-device" aria-label="Device">
+      <header>{{ icon("smartphone", "h-3.5 w-3.5 text-qa-ink-3") }}<span class="flex-1">Device</span><span class="tabular-nums text-qa-ink-3" data-lv-age></span></header>
+      <div class="qa-lv-scroll px-3 py-3">
+        <div class="flex justify-center">
+          <div class="qa-phone qa-lv-phone">
+            <img data-lv-frame alt="Screen of the device under test" hidden>
+            <div data-lv-noframe class="qa-phone-empty">{{ icon("loader", "h-5 w-5 animate-spin") if live else icon("smartphone", "h-5 w-5") }}<span>{{ "Waiting for the device…" if live else "No screen was recorded" }}</span></div>
+          </div>
+        </div>
+        <dl class="qa-lv-dl" data-lv-device></dl>
+      </div>
+    </section>
+
+    {#- Tests #}
+    <section class="qa-lv-card" aria-label="Tests">
+      <header>{{ icon("case", "h-3.5 w-3.5 text-qa-ink-3") }}<span class="flex-1">Tests</span><span class="tabular-nums text-qa-ink-3" data-lv-tcount>{{ run.total }}</span></header>
+      <ol class="qa-lv-scroll qa-lv-tests" data-lv-tests>
+        {%- for it in run["items"] %}
+        <li><button type="button" class="qa-lv-test" data-i="{{ it.position }}"><span class="qa-lv-ic">{{ ds.status(kind(it.status), "icon") }}</span><span class="qa-lv-tn"><span class="qa-lv-name">{{ it.title }}</span><span class="qa-lv-meta">{{ it.steps or 0 }} steps</span></span></button></li>
+        {%- endfor %}
+      </ol>
+    </section>
+
+    {#- Steps #}
+    <section class="qa-lv-card qa-lv-stepscard" aria-label="Steps">
+      <header>{{ icon("list-ordered", "h-3.5 w-3.5 text-qa-ink-3") }}<span class="min-w-0 flex-1 truncate" data-lv-stitle>Steps</span><span class="tabular-nums text-qa-ink-3" data-lv-scount></span></header>
+      <ol class="qa-lv-scroll qa-lv-steps" data-lv-steps><li class="qa-lv-empty">{{ "Waiting for the first step…" if live else "Select a test" }}</li></ol>
+      <div class="qa-lv-verdict" data-lv-verdict hidden></div>
+    </section>
+  </div>
+</div>
+{%- for k in STATUS %}
+<template data-st="icon-{{ k }}">{{ ds.status(k, "icon") }}</template>
+<template data-st="badge-{{ k }}">{{ ds.status(k, "badge") }}</template>
+{%- endfor %}
+<script type="application/json" id="lv-status">{{ status_map|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+{% raw %}
+<script>
+(function () {
+  "use strict";
+  const root = document.querySelector("[data-lv]");
+  if (!root) return;
+  const rid = root.dataset.run;
+  const S = JSON.parse(document.getElementById("lv-status").textContent);
+  const q = (s) => root.querySelector(s);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const pretty = (s) => String(s ?? "").replaceAll("${MQA_RUN_ID}", "<run-id>")
+    .replaceAll("${MQA_TEST_EMAIL}", "<test email>").replaceAll("${MQA_TEST_PASSWORD}", "<test password>");
+  const mmss = (s) => { s = Math.max(0, Math.round(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+    return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s % 60).padStart(2, "0"); };
+  const LIVE = ["starting", "queued", "running"];
+  const KIND = { pending: "pending", running: "running", passed: "passed", failed: "failed", error: "error",
+                 skipped: "skipped", cancelled: "aborted", aborted: "aborted", queued: "queued" };
+  const ORDER = ["failed", "error", "running", "passed", "skipped", "aborted", "queued", "pending"];
+  const tpl = (k, v) => (document.querySelector(`template[data-st="${v}-${k}"]`) || document.querySelector(`template[data-st="${v}-pending"]`)).innerHTML;
+  const kindOf = (t, current) => t.i === current && t.status === "pending" ? "running" : (KIND[t.status] || "pending");
+
+  // Plain language for non-coders (same rules as the report page: qalion_ui.plain_step).
+  const varLabel = (n) => { const u = n.toUpperCase();
+    return u.includes("PASSWORD") ? "test password" : u.includes("EMAIL") ? "test email" : u.endsWith("RUN_ID") ? "run number" : n.toLowerCase().replaceAll("_", " "); };
+  const vars = (s) => esc(s).replace(/\$\{([A-Za-z0-9_]+)\}/g, (_, n) => `<span class="qa-var">${esc(varLabel(n))}</span>`);
+  const CLASSY = /^[A-Z][A-Za-z]*(View|Button|Layout|Text|Image|Group|Box|Bar)$/;
+  const quoted = (l) => CLASSY.test(l || "") ? "an unlabelled item" : `“${vars(l)}”`;
+  function plainStep(s) {
+    const d = (s.description || "").trim(), t = s.type;
+    let m;
+    if (t === "tap") {
+      m = d.match(/^tap \[(\d+)\] ([\s\S]*) at \(\s*-?\d+\s*,\s*-?\d+\s*\)$/);
+      return m ? { html: "Tapped " + quoted(m[2]), el: m[2] } : { html: "Tapped a point on the screen", el: null };
+    }
+    if (t === "type") {
+      m = d.match(/^type "([\s\S]*)"(?: into \[(\d+)\] ([\s\S]*?))?( \+ Enter)?$/);
+      const text = m ? m[1] : "";
+      const val = /^\$\{[A-Za-z0-9_]+\}$/.test(text) ? vars(text) : `“${vars(text)}”`;
+      return { html: "Typed " + val + (m && m[3] ? " into " + quoted(m[3]) : "") + (m && m[4] ? " and pressed Enter" : ""), el: m ? m[3] : null };
+    }
+    if (t === "swipe") {
+      const dir = d.split(" ")[1];
+      return { html: ({ up: "Scrolled down the screen", down: "Scrolled up the screen", left: "Swiped left", right: "Swiped right" })[dir] || "Swiped the screen", el: null };
+    }
+    const w = { back: "Went back (Back button)", wait: "Waited for the screen to settle", done: "Finished: the test passed", fail: "Stopped: the test failed" };
+    return { html: w[t] || vars(d), el: null };
+  }
+
+  let selected = null, lastCurrent = null, testsKey = "", stepsKey = "", done = root.dataset.finished === "1", lastState = null;
+  const openEls = new Set(), elsCache = new Map();
+
+  function elsHtml(url, target) {
+    const text = elsCache.get(url);
+    if (text === undefined) return `<div class="qa-lv-note">Loading…</div>`;
+    if (text === null) return `<div class="qa-lv-note">Element list not available.</div>`;
+    const items = text.split("\n").filter(Boolean).map((line) => {
+      const m = line.match(/^\[(\d+)\]/), picked = m && String(target) !== "" && +m[1] === +target;
+      return `<li${picked ? ' class="picked"' : ""}>${picked ? "✓ " : ""}${esc(pretty(line))}</li>`;
+    });
+    return `<div class="qa-lv-note">Everything the AI could see on this screen. The highlighted item is the one it used.</div><ol class="qa-lv-ellist">${items.join("")}</ol>`;
+  }
+  async function toggleEls(d) {
+    const url = d.dataset.url, body = d.querySelector(".qa-lv-elbody");
+    if (!d.open) { openEls.delete(url); return; }
+    openEls.add(url);
+    if (!elsCache.has(url)) {
+      body.innerHTML = elsHtml(url, d.dataset.target);
+      try { const r = await fetch(url, { cache: "no-store" }); elsCache.set(url, r.ok ? await r.text() : null); }
+      catch (_) { elsCache.set(url, null); }
+    }
+    body.innerHTML = elsHtml(url, d.dataset.target);
+  }
+
+  function render(st) {
+    lastState = st;
+    const run = st.run, tot = st.totals || {}, tests = st.tests || [];
+    const running = LIVE.includes(run.status);
+    const kinds = tests.map((t) => kindOf(t, st.current));
+
+    // Badge, model, stop button
+    const badge = q("[data-lv-badge]");
+    badge.classList.toggle("is-on", running);
+    badge.classList.toggle("is-passed", !running && run.status !== "cancelled" && run.status !== "error" && !tot.failed);
+    badge.classList.toggle("is-failed", !running && (run.status === "error" || !!tot.failed));
+    badge.querySelector("span").textContent = running ? (run.status === "starting" ? "Starting" : "Live")
+      : run.status === "cancelled" ? "Stopped" : run.status === "error" ? "Error" : (tot.failed ? "Failed" : "Passed");
+    q("[data-lv-model]").textContent = run.model || "—";
+    const stop = q("[data-lv-stop]");
+    if (stop) stop.hidden = !running;
+
+    // KPIs
+    const finishedN = kinds.filter((k) => !["pending", "running", "queued"].includes(k)).length;
+    const set = (k, v) => { const el = q(`[data-kpi="${k}"]`); if (el) el.textContent = v; };
+    set("passed", `${tot.passed || 0} / ${tot.tests || tests.length}`);
+    set("failed", String(tot.failed || 0));
+    set("progress", `${finishedN} / ${tests.length}`);
+    set("steps", String(tot.steps || 0));
+    set("elapsed", run.started ? mmss((run.finished || st.now) - run.started) : "0:00");
+    set("cost", "$" + (tot.cost_usd || 0).toFixed(3));
+    const cur = tests[(st.current || 0) - 1];
+    q('[data-kpi-aside="progress"]').textContent = running && cur ? `test ${cur.i} running` : "";
+
+    // Status bar + counts
+    const counts = {};
+    kinds.forEach((k) => (counts[k] = (counts[k] || 0) + 1));
+    const whole = tests.length || 1;
+    q("[data-lv-bar]").innerHTML = ["passed", "failed", "error", "running", "skipped", "aborted"].filter((k) => counts[k])
+      .map((k) => `<div class="${S[k].fill}${k === "running" ? " qa-sweep" : ""} transition-[width] duration-300" style="width:${(counts[k] / whole * 100).toFixed(2)}%"></div>`).join("");
+    q("[data-lv-counts]").innerHTML = ORDER.filter((k) => counts[k])
+      .map((k) => `<span class="inline-flex items-center gap-1 whitespace-nowrap font-medium tabular-nums ${S[k].text}">${tpl(k, "icon")}${counts[k]} ${S[k].word.toLowerCase()}</span>`)
+      .join('<span class="mx-1.5 text-qa-ink-3">·</span>');
+
+    // Device
+    const d = st.device || {};
+    const rows = [["Provider", d.provider], ["Device", d.serial], ["Recipe", d.recipe]];
+    if (d.max_minutes && d.attached && running) rows.push(["Cloud time left", mmss(d.attached + d.max_minutes * 60 - st.now)]);
+    if (d.frame_ts && running) rows.push(["Last frame", `${Math.max(0, Math.round(st.now - d.frame_ts))} s ago`]);
+    q("[data-lv-device]").innerHTML = rows.filter((r) => r[1]).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
+    q("[data-lv-age]").textContent = running && d.frame_ts ? `${Math.max(0, Math.round(st.now - d.frame_ts))}s ago` : "";
+
+    // Tests (follow the running test unless the viewer picked another one)
+    if (selected === null || (st.current && lastCurrent === selected)) selected = st.current || selected || 1;
+    lastCurrent = st.current;
+    const tk = JSON.stringify([selected, st.current, tests.map((t) => [t.status, t.steps.length, Math.round(t.duration_s || 0), !!t.report])]);
+    if (tk !== testsKey) {
+      testsKey = tk;
+      q("[data-lv-tcount]").textContent = `${finishedN} / ${tests.length}`;
+      q("[data-lv-tests]").innerHTML = tests.map((t, idx) => {
+        const meta = [`${t.steps.length} steps`, t.duration_s ? mmss(t.duration_s) : "", t.cost_usd ? "$" + t.cost_usd.toFixed(4) : ""].filter(Boolean).join(" · ");
+        return `<li><button type="button" class="qa-lv-test${t.i === selected ? " is-selected" : ""}${t.i === st.current ? " is-current" : ""}" data-i="${t.i}">` +
+          `<span class="qa-lv-ic">${tpl(kinds[idx], "icon")}</span><span class="qa-lv-tn"><span class="qa-lv-name">${esc(t.name)}</span>` +
+          `<span class="qa-lv-meta">${esc(meta)}</span></span></button>` +
+          (t.report ? `<a class="qa-lv-report" href="/app/runs/${rid}/tests/${t.i}" target="_blank" rel="noopener" title="Open the report">Report</a>` : "") + `</li>`;
+      }).join("");
+      const sel = q(".qa-lv-test.is-current");
+      if (sel && running) sel.scrollIntoView({ block: "nearest" });
+    }
+
+    // Steps of the selected test
+    const t = tests[(selected || 1) - 1];
+    if (!t) return running;
+    q("[data-lv-stitle]").textContent = `Steps · ${t.name}`;
+    q("[data-lv-scount]").textContent = t.steps.length ? `${t.steps.length}` : "";
+    const sk = `${t.i}:${t.steps.length}:${t.status}`;
+    if (sk !== stepsKey) {
+      const box = q("[data-lv-steps]"), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+      box.innerHTML = t.steps.map((s) => { const ps = plainStep(s); return `
+        <li class="qa-lv-step${s.type === "done" ? " done" : s.type === "fail" ? " fail" : ""}">
+          <div class="qa-lv-act"><span class="qa-lv-tag ${s.mode === "replay" ? "replay" : "ai"}">${esc(s.n)} · ${s.mode === "replay" ? "Replayed" : "AI"}</span>${ps.html}</div>
+          ${s.reason ? `<div class="qa-lv-why">${vars(s.reason)}</div>` : ""}
+          ${s.elements && s.target != null ? `<details class="qa-lv-els" data-url="${esc(s.elements)}" data-target="${s.target ?? ""}"${openEls.has(s.elements) ? " open" : ""}>
+            <summary>Screen elements${ps.el ? ` · used “${esc(ps.el)}”` : ""}</summary>
+            <div class="qa-lv-elbody">${openEls.has(s.elements) ? elsHtml(s.elements, s.target) : ""}</div></details>` : ""}
+        </li>`; }).join("") || `<li class="qa-lv-empty">${t.status === "pending" && t.i !== st.current ? "Not started yet." : "Waiting for the first step…"}</li>`;
+      box.querySelectorAll("details.qa-lv-els").forEach((d) => (d.ontoggle = () => toggleEls(d)));
+      if (atBottom || t.i === st.current) box.scrollTop = box.scrollHeight;
+      stepsKey = sk;
+    }
+    const v = q("[data-lv-verdict]");
+    v.hidden = !t.verdict;
+    if (t.verdict) v.innerHTML = `${tpl(KIND[t.status] || "pending", "badge")}<p>${vars(t.verdict)}</p>`;
+    return running;
+  }
+
+  root.addEventListener("click", (e) => {
+    const b = e.target.closest(".qa-lv-test");
+    if (!b || !lastState) return;
+    selected = +b.dataset.i;
+    testsKey = ""; stepsKey = "";
+    render(lastState);
+  });
+
+  async function pollState() {
+    let st;
+    try { st = await (await fetch(`/runs/${rid}/api/state`, { cache: "no-store" })).json(); }
+    catch (_) { q("[data-lv-badge] span").textContent = "Disconnected"; setTimeout(pollState, 2000); return; }
+    const running = render(st);
+    if (running) setTimeout(pollState, 1000);
+    else done = true;
+  }
+  function pollFrame() {
+    const img = q("[data-lv-frame]"), next = new Image();
+    next.onload = () => { img.src = next.src; img.hidden = false; q("[data-lv-noframe]").hidden = true; if (!done) setTimeout(pollFrame, 700); };
+    next.onerror = () => { if (!done) setTimeout(pollFrame, 1500); };
+    next.src = `/runs/${rid}/api/frame.jpg?t=${Date.now()}`;
+  }
+  pollState();
+  pollFrame();
+})();
+</script>
+{% endraw %}
+{% endblock %}

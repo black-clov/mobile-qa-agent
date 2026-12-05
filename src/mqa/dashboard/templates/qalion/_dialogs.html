@@ -1,0 +1,119 @@
+{#- Dialogs (ds Dialog): the run launcher, the APK upload and the YAML import. Open with data-dialog-open="<id>". -#}
+{%- import "_ds.html" as ds with context -%}
+
+{%- macro dialog(id, title, description=None, width="max-w-lg") -%}
+<div id="{{ id }}" data-dialog hidden class="qa-app fixed inset-0 z-250 flex items-start justify-center overflow-y-auto p-4 sm:p-8" style="font-family: var(--font-platform)">
+  <div class="fixed inset-0 bg-qa-overlay" data-dialog-close aria-hidden="true"></div>
+  <div role="dialog" aria-modal="true" aria-labelledby="{{ id }}-title" class="relative my-auto flex max-h-full w-full {{ width }} flex-col rounded-qa-xl outline-none border border-qa-line-strong bg-qa-surface text-qa-ink shadow-qa-dialog">
+    <header class="flex shrink-0 items-start gap-2.5 border-b border-qa-line px-4 py-3">
+      <div class="min-w-0 flex-1">
+        <h2 id="{{ id }}-title" class="text-qa-base font-semibold text-qa-ink">{{ title }}</h2>
+        {% if description %}<div class="mt-0.5 text-qa-sm leading-relaxed text-qa-ink-2">{{ description }}</div>{% endif %}
+      </div>
+      <button type="button" data-dialog-close aria-label="Close" class="-mr-1 inline-grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-qa-md text-qa-ink-3 transition-colors duration-150 hover:bg-qa-hover hover:text-qa-ink">{{ icon("x", "h-4 w-4") }}</button>
+    </header>
+    {{ caller() }}
+  </div>
+</div>
+{%- endmacro -%}
+
+{%- macro run_dialog(p, l_suites, l_cases, l_apks, next="/app/runs/{rid}/live") -%}
+{% call dialog("run-dialog", "Run tests", "Runs on a device through the mobile QA agent. Follow it live from the run page.") %}
+<form method="post" action="/projects/{{ p.id }}/runs" class="flex min-h-0 flex-col">
+  <input type="hidden" name="next" value="{{ next }}">
+  <div class="flex min-h-0 flex-col gap-4 overflow-y-auto px-4 py-4">
+    <div>
+      <label class="{{ ds.FIELD_LABEL }}" for="rd-target">What to run</label>
+      <select id="rd-target" name="target" class="{{ ds.FIELD_INPUT }}" data-run-target-select>
+        {% if l_suites %}<optgroup label="Test plans">{% for s in l_suites %}<option value="suite:{{ s.id }}">{{ s.name }} ({{ s.n }} cases)</option>{% endfor %}</optgroup>{% endif %}
+        <option value="all">All test cases ({{ l_cases|length }})</option>
+        {% if l_cases %}<optgroup label="One test case">{% for c in l_cases %}<option value="case:{{ c.id }}">{{ c.title }}</option>{% endfor %}</optgroup>{% endif %}
+        <option value="" data-dynamic hidden></option>
+      </select>
+    </div>
+    <div>
+      <label class="{{ ds.FIELD_LABEL }}" for="rd-apk">Build (APK)</label>
+      <select id="rd-apk" name="apk_id" class="{{ ds.FIELD_INPUT }}">
+        {% for a in l_apks %}<option value="{{ a.id }}">{{ a.version_name or "?" }} ({{ a.version_code or "?" }}) · {{ a.uploaded_at|ago }}{% if loop.first %} · latest{% endif %}</option>{% endfor %}
+        <option value="">Already installed on the device</option>
+      </select>
+      <p class="mt-1.5 text-xs text-qa-ink-3">Need a new build? <button type="button" class="cursor-pointer font-medium text-qa-ink underline underline-offset-2" data-dialog-open="apk-dialog">Upload an APK</button></p>
+    </div>
+    <fieldset>
+      <legend class="{{ ds.FIELD_LABEL }}">Device</legend>
+      <div class="grid gap-2 sm:grid-cols-2">
+        <label class="qa-choice flex cursor-pointer items-start gap-2.5 rounded-qa-md border border-qa-line-strong bg-qa-field px-3 py-2.5 hover:border-qa-ink-3">
+          <input type="radio" name="device_mode" value="local" checked class="qa-radio mt-0.5">
+          <span class="min-w-0"><span class="flex items-center gap-1.5 text-qa-sm font-medium">{{ icon("smartphone", "h-3.5 w-3.5 text-qa-ink-3") }}Local emulator / USB</span><span class="block text-xs text-qa-ink-3">Free · the device adb sees</span></span>
+        </label>
+        <label class="qa-choice flex cursor-pointer items-start gap-2.5 rounded-qa-md border border-qa-line-strong bg-qa-field px-3 py-2.5 hover:border-qa-ink-3">
+          <input type="radio" name="device_mode" value="genymotion" class="qa-radio mt-0.5">
+          <span class="min-w-0"><span class="flex items-center gap-1.5 text-qa-sm font-medium">{{ icon("cloud", "h-3.5 w-3.5 text-qa-ink-3") }}Genymotion cloud</span><span class="block text-xs text-qa-err">Paid · billed per minute</span></span>
+        </label>
+      </div>
+    </fieldset>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label class="{{ ds.FIELD_LABEL }}" for="rd-max">Time limit (minutes)</label>
+        <input id="rd-max" name="max_minutes" type="number" min="5" max="120" value="30" class="{{ ds.FIELD_INPUT }} tabular-nums">
+      </div>
+      <div class="flex items-end pb-1.5">
+        <label class="inline-flex cursor-pointer items-start gap-2">{{ ds.checkbox("use_replay", "1", True, "Replay") }}<span class="text-qa-sm">Replay recorded steps first<span class="block text-xs text-qa-ink-3">Faster and cheaper; the AI takes over when the screen differs.</span></span></label>
+      </div>
+    </div>
+  </div>
+  <footer class="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-qa-line px-4 py-3">
+    {{ ds.button("Cancel", attrs='data-dialog-close') }}
+    {{ ds.button("Start run", "play", "primary", type="submit") }}
+  </footer>
+</form>
+{% endcall %}
+
+{% call dialog("apk-dialog", "Upload an APK", "A new build of " ~ p.name ~ ". Its package and version are read from the file.") %}
+<form method="post" action="/projects/{{ p.id }}/apks" enctype="multipart/form-data" class="flex min-h-0 flex-col">
+  <input type="hidden" name="next" value="{{ here }}">
+  <div class="flex flex-col gap-4 px-4 py-4">
+    <label class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-qa-md border border-dashed border-qa-line-strong px-4 py-8 text-center transition-colors hover:border-qa-ink-3 hover:bg-qa-hover" data-drop>
+      {{ icon("file-up", "h-6 w-6 text-qa-ink-3") }}
+      <span class="text-qa-sm font-medium" data-drop-label>Drop the .apk here, or click to choose it</span>
+      <span class="text-xs text-qa-ink-3">A single universal APK (not .aab or split APKs)</span>
+      <input type="file" name="file" accept=".apk" required class="sr-only">
+    </label>
+    <div><label class="{{ ds.FIELD_LABEL }}" for="apk-notes">Notes (optional)</label><input id="apk-notes" name="notes" class="{{ ds.FIELD_INPUT }}" placeholder="e.g. release candidate 2"></div>
+    {%- if l_apks %}
+    <div>
+      <div class="{{ ds.FIELD_LABEL }}">Builds of this project</div>
+      <ul class="divide-y divide-qa-line rounded-qa-md border border-qa-line">
+        {%- for a in l_apks %}
+        <li class="flex items-center gap-2.5 px-3 py-2 text-qa-sm">
+          {{ icon("package", "h-3.5 w-3.5 shrink-0 text-qa-ink-3") }}
+          <span class="min-w-0 flex-1"><span class="font-medium tabular-nums">{{ a.version_name or "?" }} ({{ a.version_code or "?" }})</span><span class="block truncate text-xs text-qa-ink-3">{{ a.filename }} · {{ (a.size / 1e6)|round(1) }} MB · {{ a.uploaded_at|ago }}</span></span>
+        </li>
+        {%- endfor %}
+      </ul>
+    </div>
+    {%- endif %}
+  </div>
+  <footer class="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-qa-line px-4 py-3">
+    {{ ds.button("Cancel", attrs='data-dialog-close') }}
+    {{ ds.button("Upload", "upload", "primary", type="submit") }}
+  </footer>
+</form>
+{% endcall %}
+{%- endmacro -%}
+
+{%- macro import_dialog(p) -%}
+{% call dialog("import-dialog", "Import test cases", "Reads every test YAML file (not *.replay.yaml) of a folder on this computer.") %}
+<form method="post" action="/projects/{{ p.id }}/import" class="flex min-h-0 flex-col">
+  <input type="hidden" name="next" value="/app/p/{{ p.id }}/cases">
+  <div class="flex flex-col gap-4 px-4 py-4">
+    <div><label class="{{ ds.FIELD_LABEL }}" for="imp-folder">Folder or file</label><input id="imp-folder" name="folder" required class="{{ ds.FIELD_INPUT }} font-qa-mono text-xs" placeholder="C:\dev\mobile-qa-agent\suites\my-app"></div>
+    <label class="inline-flex cursor-pointer items-center gap-2">{{ ds.checkbox("make_suite", "1", True, "Also create a plan") }}<span class="text-qa-sm">Also create a test plan with the imported cases</span></label>
+  </div>
+  <footer class="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-qa-line px-4 py-3">
+    {{ ds.button("Cancel", attrs='data-dialog-close') }}
+    {{ ds.button("Import", "upload", "primary", type="submit") }}
+  </footer>
+</form>
+{% endcall %}
+{%- endmacro -%}

@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{%- import "_ds.html" as ds with context -%}
+{% block title %}Projects{% endblock %}
+{% block crumbs %}
+{% if p %}<span class="shrink-0 select-none px-0.5 text-qa-line-strong max-md:hidden" aria-hidden="true">/</span>{% endif %}
+<span aria-current="page" class="inline-flex min-w-0 shrink items-center gap-1.5 truncate rounded-qa-md px-1.5 py-[3px] text-qa-ink font-medium">{{ icon("folder-open", "h-3.5 w-3.5 shrink-0 text-qa-ink-3") }}<span class="min-w-0 truncate">All projects</span></span>
+{% endblock %}
+
+{% block page %}
+<div class="flex min-h-0 flex-1 flex-col overflow-y-auto bg-qa-surface dashboard-scroll" style="font-family: var(--font-platform)">
+  {%- set actions %}{{ ds.button("New project from APK", "plus", "primary", attrs='data-dialog-open="project-dialog"') }}{% endset %}
+  {{ ds.page_header("Projects", meta=["One project per app: its builds, test cases, plans and runs"], actions=actions) }}
+  {%- if rows %}
+  <table class="w-full border-collapse text-left text-qa-sm text-qa-ink table-fixed min-w-[640px]" aria-label="Projects">
+    <thead class="bg-qa-surface-2"><tr>
+      <th class="h-8 border-b border-qa-line px-3 text-xs font-medium text-qa-ink-2">Project</th>
+      <th class="h-8 border-b border-qa-line px-3 text-xs font-medium text-qa-ink-2 w-[120px] text-right">Test cases</th>
+      <th class="h-8 border-b border-qa-line px-3 text-xs font-medium text-qa-ink-2 w-[100px] text-right">Builds</th>
+      <th class="h-8 border-b border-qa-line px-3 text-xs font-medium text-qa-ink-2 w-[200px] text-right">Last run</th>
+    </tr></thead>
+    <tbody>
+      {%- for x in rows %}
+      <tr data-href="/app/p/{{ x.id }}/cases" tabindex="0" role="link" class="h-[50px] border-b border-qa-line last:border-b-0 cursor-pointer hover:bg-qa-hover">
+        <td class="px-3 py-1.5 align-middle overflow-hidden">{{ ds.stacked(ds.entity("folder-kanban", x.name, "/app/p/" ~ x.id ~ "/cases"), ds.entity("package", x.package or "No package yet", cls="font-normal text-qa-ink-2 font-qa-mono text-xs")) }}</td>
+        <td class="px-3 py-1.5 align-middle text-right tabular-nums">{{ x.n_cases }}</td>
+        <td class="px-3 py-1.5 align-middle text-right tabular-nums">{{ x.n_apks }}</td>
+        <td class="px-3 py-1.5 align-middle text-right">{% if x.last_run %}<span class="inline-flex items-center gap-1.5 text-xs text-qa-ink-2">{{ ds.status(kind(x.last_run.status), "icon") }}{{ x.last_run.id|ref }} · {{ x.last_run.created_at|ago }}</span>{% else %}<span class="text-xs text-qa-ink-3">Never run</span>{% endif %}</td>
+      </tr>
+      {%- endfor %}
+    </tbody>
+  </table>
+  {%- else %}
+    {% call ds.empty_state("folder-kanban", "No projects yet", "Start from your app's APK: its name and package are read from the file, and it becomes the first build.") %}
+      {{ ds.button("New project from APK", "plus", "primary", attrs='data-dialog-open="project-dialog"') }}
+    {% endcall %}
+  {%- endif %}
+</div>
+{% endblock %}
+
+{% block dialogs %}
+{%- import "_dialogs.html" as dlg with context -%}
+{% call dlg.dialog("project-dialog", "New project from an APK", "The app name and package come from the APK; it becomes the project's first build.") %}
+<form method="post" action="/projects/from-apk" enctype="multipart/form-data" class="flex min-h-0 flex-col">
+  <input type="hidden" name="next" value="/app/p/{pid}/cases">
+  <div class="flex flex-col gap-4 px-4 py-4">
+    <label class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-qa-md border border-dashed border-qa-line-strong px-4 py-8 text-center transition-colors hover:border-qa-ink-3 hover:bg-qa-hover" data-drop>
+      {{ icon("file-up", "h-6 w-6 text-qa-ink-3") }}
+      <span class="text-qa-sm font-medium" data-drop-label>Drop the .apk here, or click to choose it</span>
+      <input type="file" name="file" accept=".apk" required class="sr-only">
+    </label>
+    <div><label class="{{ ds.FIELD_LABEL }}" for="np-name">Project name (optional)</label><input id="np-name" name="name" class="{{ ds.FIELD_INPUT }}" placeholder="Read from the APK when empty"></div>
+  </div>
+  <footer class="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-qa-line px-4 py-3">
+    {{ ds.button("Cancel", attrs='data-dialog-close') }}
+    {{ ds.button("Create project", "plus", "primary", type="submit") }}
+  </footer>
+</form>
+{% endcall %}
+{% endblock %}

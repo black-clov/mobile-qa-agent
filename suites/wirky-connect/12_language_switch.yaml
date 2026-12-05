@@ -8,6 +8,7 @@ steps: |
   1. Tap the "Profil" tab.
   2. Scroll to "Langue" and tap "English".
   Check that the bottom tabs read "Home", "Requests", "Events", "Clubs" and "Profile".
-  3. Tap "Français".
+  If the English check fails, write it as a BUG and still do step 3.
+  3. Tap "Français". Whatever happened before, the test must end with "Français" selected, so that the next tests run in French.
   Check that the bottom tabs read "Accueil", "Demandes", "Événements", "Clubs" and "Profil".
   Fail if an error message appears.

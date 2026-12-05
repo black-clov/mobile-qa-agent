@@ -86,33 +86,33 @@ def test_suite_order_and_import(client):
     sid = client.app_db.one("SELECT id FROM suites WHERE name='Reg'")["id"]
     assert [x["title"] for x in client.app_db.suite_cases(sid)] == ["C", "A"]   # B not checked
 
-    r = client.post(f"/projects/{pid}/import", data={"folder": str(ROOT / "suites" / "eidmaj"), "make_suite": "1"})
+    r = client.post(f"/projects/{pid}/import", data={"folder": str(ROOT / "suites" / "wirky-connect"), "make_suite": "1"})
     assert r.status_code == 200 and "Imported" in r.text
     imported = client.app_db.one("SELECT id FROM suites WHERE name LIKE 'Imported:%'")
     titles = [x["title"] for x in client.app_db.suite_cases(imported["id"])]
-    assert titles[0] == "eidmaj-01-signup-onboarding" and len(titles) == 10
-    assert client.app_db.one("SELECT package FROM projects WHERE id=?", (pid,))["package"] == "ma.eidmaj.app"
+    assert titles[0] == "wirky-connect-00-setup-clean-state" and len(titles) == 16
+    assert client.app_db.one("SELECT package FROM projects WHERE id=?", (pid,))["package"] == "com.wirkygroup.connect"
 
 
-@pytest.mark.skipif(not (ROOT / "apps" / "eidmaj.apk").exists(), reason="needs apps/eidmaj.apk")
+@pytest.mark.skipif(not (ROOT / "apps" / "wirky-connect.apk").exists(), reason="needs apps/wirky-connect.apk")
 def test_apk_upload_reads_manifest(client):
     pid = new_project(client)
-    with open(ROOT / "apps" / "eidmaj.apk", "rb") as f:
-        r = client.post(f"/projects/{pid}/apks", files={"file": ("Eidmaj-1.0.2.apk", f)}, data={"notes": "rc"})
-    assert "Uploaded ma.eidmaj.app 1.0.2" in r.text
+    with open(ROOT / "apps" / "wirky-connect.apk", "rb") as f:
+        r = client.post(f"/projects/{pid}/apks", files={"file": ("wirky-connect-0.2.0.apk", f)}, data={"notes": "rc"})
+    assert "Uploaded com.wirkygroup.connect 0.2.0" in r.text
     apk = client.app_db.one("SELECT * FROM apks WHERE project_id=?", (pid,))
-    assert (apk["version_code"], apk["min_sdk"]) == ("3", "24") and Path(apk["path"]).exists()
+    assert (apk["version_code"], apk["min_sdk"]) == ("11", "24") and Path(apk["path"]).exists()
     client.post(f"/apks/{apk['id']}/delete")
     assert not Path(apk["path"]).exists()
 
 
-@pytest.mark.skipif(not (ROOT / "apps" / "eidmaj.apk").exists(), reason="needs apps/eidmaj.apk")
+@pytest.mark.skipif(not (ROOT / "apps" / "wirky-connect.apk").exists(), reason="needs apps/wirky-connect.apk")
 def test_project_from_apk(client):
-    with open(ROOT / "apps" / "eidmaj.apk", "rb") as f:
+    with open(ROOT / "apps" / "wirky-connect.apk", "rb") as f:
         r = client.post("/projects/from-apk", files={"file": ("app-release.apk", f)}, data={"name": ""})
-    assert "Project created from ma.eidmaj.app 1.0.2" in r.text
+    assert "Project created from com.wirkygroup.connect 0.2.0" in r.text
     p = client.app_db.one("SELECT * FROM projects")
-    assert (p["name"], p["package"]) == ("Eidmaj", "ma.eidmaj.app")
+    assert p["package"] == "com.wirkygroup.connect"
     assert client.app_db.one("SELECT COUNT(*) AS n FROM apks WHERE project_id=?", (p["id"],))["n"] == 1
 
 
