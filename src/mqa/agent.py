@@ -141,6 +141,11 @@ def run_test(
     started = time.monotonic()
     last_fp, same_count = None, 0
 
+    try:  # the device's date, so the model can check relative dates ("in 7 days")
+        today = device.shell("date '+%A %Y-%m-%d %H:%M'", timeout=10).strip()
+    except Exception:  # optional: never fail a test because the date is unavailable
+        today = ""
+
     try:
         device.start_recording(run_dir / "recording.mp4")
     except AdbError as e:
@@ -192,7 +197,8 @@ def run_test(
                 else:
                     if llm is None:
                         raise LLMError("No LLM configured and no usable replay for this step")
-                    decision = llm.decide_next_action(test.steps, history, screen.llm_png, screen.elements_text(), n, max_steps)
+                    decision = llm.decide_next_action(test.steps, history, screen.llm_png, screen.elements_text(), n, max_steps,
+                                                      today=today)
                     action, decision_usage = decision.action, decision.usage
                     usage.add(decision_usage)
 

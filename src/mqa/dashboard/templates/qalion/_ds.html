@@ -1,0 +1,246 @@
+{#- Qalion design-system pieces (client/src/components/ds), drawn with the app's own class strings. -#}
+
+{%- set BUTTON_BASE = "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-qa-md font-medium no-underline transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:shrink-0" -%}
+{%- set BUTTON_SIZE = {"md": "h-8 px-3 text-qa-sm", "sm": "h-7 px-2.5 text-xs", "lg": "h-10 px-4 text-qa-base"} -%}
+{%- set BUTTON_VARIANT = {
+  "primary": "bg-qa-accent text-qa-on-accent hover:bg-qa-accent-hover",
+  "secondary": "border border-qa-line-strong bg-qa-field text-qa-ink hover:bg-qa-hover",
+  "ghost": "text-qa-ink-2 hover:bg-qa-hover hover:text-qa-ink",
+  "danger": "border border-qa-line-strong bg-qa-field text-qa-fail hover:border-qa-fail hover:bg-qa-fail-soft",
+  "danger-solid": "bg-qa-danger text-qa-on-danger hover:bg-qa-danger-hover",
+  "ai": "border border-qa-line-strong bg-qa-field text-qa-ai hover:border-qa-ai-line hover:bg-qa-ai-soft"} -%}
+{%- set ICON_BUTTON_SIZE = {"md": "h-8 w-8", "sm": "h-7 w-7", "lg": "h-12 w-12"} -%}
+{%- set ICON_BUTTON_VARIANT = {
+  "ghost": "rounded-qa-md text-qa-ink-3 hover:bg-qa-hover hover:text-qa-ink",
+  "secondary": "rounded-qa-md border border-qa-line-strong bg-qa-field text-qa-ink-2 hover:bg-qa-hover hover:text-qa-ink",
+  "primary": "rounded-qa-md bg-qa-accent text-qa-on-accent hover:bg-qa-accent-hover"} -%}
+{%- set FIELD_BOX = "w-full min-w-0 rounded-qa-md border border-qa-line-strong bg-qa-field text-qa-sm text-qa-ink transition-colors duration-150 placeholder:text-qa-ink-3 hover:border-qa-ink-3 focus:border-qa-focus focus:hover:border-qa-focus disabled:cursor-not-allowed disabled:opacity-50" -%}
+{%- set FIELD_INPUT = FIELD_BOX ~ " h-8 px-2.5" -%}
+{%- set FIELD_TEXTAREA = FIELD_BOX ~ " block min-h-16 px-2.5 py-1.5 leading-relaxed" -%}
+{%- set FIELD_LABEL = "mb-1.5 block text-xs font-medium text-qa-ink-2" -%}
+{%- set POPOVER_PANEL = "rounded-qa-lg border border-qa-line bg-qa-surface text-qa-ink shadow-qa-pop" -%}
+{%- set MENU_ITEM = "flex min-h-8 w-full cursor-pointer select-none items-center gap-2 rounded-qa-md px-2 py-1.5 text-left text-qa-sm text-qa-ink outline-none transition-colors duration-150 hover:bg-qa-hover focus-visible:bg-qa-hover disabled:pointer-events-none disabled:opacity-40" -%}
+{%- set MENU_ITEM_DANGER = "text-qa-fail hover:bg-qa-fail-soft focus-visible:bg-qa-fail-soft" -%}
+{%- set REF_CLASS = "group/ref -mx-1 -my-px inline-flex min-w-0 max-w-[calc(100%+8px)] items-baseline gap-1.5 whitespace-nowrap rounded-qa-sm px-1 py-px font-normal text-qa-ink no-underline qa-lift" -%}
+{%- set REF_ICON = "h-3.5 w-3.5 shrink-0 self-center text-qa-ink-3" -%}
+
+{#- A ds Button. `static`: a control of the Qalion shell that is not wired in mqa (says so on click). -#}
+{%- macro button(label, icon_name=None, variant="secondary", size="sm", href=None, type="button", static=False, cls="", attrs="") -%}
+{%- set c = BUTTON_BASE ~ " " ~ BUTTON_SIZE[size] ~ " " ~ BUTTON_VARIANT[variant] ~ " " ~ cls -%}
+{%- set ic = icon(icon_name, "h-3.5 w-3.5" if size == "sm" else "h-4 w-4") if icon_name else "" -%}
+{%- if href and not static -%}
+<a href="{{ href }}" class="{{ c }}" {{ attrs|safe }}>{{ ic }}{{ label }}</a>
+{%- else -%}
+<button type="{{ type }}" class="{{ c }}" {% if static %}data-static="{{ label }}"{% endif %} {{ attrs|safe }}>{{ ic }}{{ label }}</button>
+{%- endif -%}
+{%- endmacro -%}
+
+{%- macro icon_button(icon_name, label, size="md", variant="ghost", static=False, cls="", attrs="", href=None) -%}
+{%- set c = "inline-grid shrink-0 cursor-pointer place-items-center transition-colors duration-150 disabled:pointer-events-none disabled:opacity-40 " ~ ICON_BUTTON_SIZE[size] ~ " " ~ ICON_BUTTON_VARIANT[variant] ~ " " ~ cls -%}
+{%- if href -%}
+<a href="{{ href }}" class="{{ c }}" aria-label="{{ label }}" data-tip="{{ label }}" {{ attrs|safe }}>{{ icon(icon_name, "h-3.5 w-3.5" if size == "sm" else "h-4 w-4") }}</a>
+{%- else -%}
+<button type="button" class="{{ c }}" aria-label="{{ label }}" data-tip="{{ label }}" {% if static %}data-static="{{ label }}"{% endif %} {{ attrs|safe }}>{{ icon(icon_name, "h-3.5 w-3.5" if size == "sm" else "h-4 w-4") }}</button>
+{%- endif -%}
+{%- endmacro -%}
+
+{#- ds Status: variant gutter (a row's verdict), icon, badge, label. -#}
+{%- macro status(k, variant="label", label=None) -%}
+{%- set spec = STATUS[k or "pending"] -%}
+{%- set word = label or spec[4] -%}
+{%- set pulse = " qa-pulse" if k == "running" else "" -%}
+{%- if variant == "gutter" -%}
+<span role="img" aria-label="{{ word }}" data-tip="{{ word }}" class="inline-grid h-8 w-8 shrink-0 place-items-center self-center {{ spec[1] }}">{{ icon(spec[0], "h-6 w-6 shrink-0" ~ pulse) }}</span>
+{%- elif variant == "icon" -%}
+<span role="img" aria-label="{{ word }}" data-tip="{{ word }}" class="inline-grid h-4 w-4 shrink-0 place-items-center {{ spec[1] }}">{{ icon(spec[0], "h-3.5 w-3.5 shrink-0" ~ pulse) }}</span>
+{%- elif variant == "badge" -%}
+<span class="inline-flex h-[22px] shrink-0 items-center gap-1 whitespace-nowrap rounded-qa-md pl-1.5 pr-2 text-xs font-medium {{ spec[2] }} {{ spec[1] }}">{{ icon(spec[0], "h-3.5 w-3.5 shrink-0" ~ pulse) }}{{ word }}</span>
+{%- else -%}
+<span class="inline-flex min-w-0 items-center gap-1.5 text-qa-sm font-medium {{ spec[1] }}">{{ icon(spec[0], "h-3.5 w-3.5 shrink-0" ~ pulse) }}<span class="truncate">{{ word }}</span></span>
+{%- endif -%}
+{%- endmacro -%}
+
+{#- ds StatusBar: the segmented bar in the status colours. counts: {kind: n}. -#}
+{%- macro status_bar(counts, total=0, height=6, cls="") -%}
+{%- set ns = namespace(sum=0, words=[]) -%}
+{%- for k in BAR_ORDER %}{% set ns.sum = ns.sum + (counts.get(k, 0) or 0) %}{% endfor -%}
+{%- set whole = [ns.sum, total or 0]|max or 1 -%}
+{%- for k in STATUS_ORDER %}{% if counts.get(k) %}{% set ns.words = ns.words + [counts[k] ~ " " ~ STATUS[k][4]|lower] %}{% endif %}{% endfor -%}
+<div role="img" aria-label="{{ ns.words|join(', ') or 'No results yet' }}" data-tip="{{ ns.words|join(' · ') or 'No results yet' }}" class="flex w-full overflow-hidden rounded-full bg-qa-line {{ cls }}" style="height:{{ height }}px">
+{%- for k in BAR_ORDER %}{% if counts.get(k) %}<div class="{{ STATUS[k][3] }}{% if k == 'running' %} qa-sweep{% endif %} transition-[width] duration-300" style="width:{{ (counts[k] / whole * 100)|round(2) }}%"></div>{% endif %}{% endfor -%}
+</div>
+{%- endmacro -%}
+
+{#- ds StatusCounts: "✕ 1 failed · ✓ 5 passed", worst first. -#}
+{%- macro status_counts(counts, cls="") -%}
+{%- set shown = [] -%}
+{%- for k in STATUS_ORDER %}{% if counts.get(k) %}{% set _ = shown.append(k) %}{% endif %}{% endfor -%}
+{%- if not shown -%}<span class="text-xs text-qa-ink-3 {{ cls }}">No results yet</span>
+{%- else -%}
+<span class="inline-flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-qa-ink-2 {{ cls }}">
+{%- for k in shown -%}
+{% if not loop.first %}<span class="text-qa-ink-3" aria-hidden="true">·</span>{% endif %}
+<span class="inline-flex items-center gap-1 whitespace-nowrap font-medium tabular-nums {{ STATUS[k][1] }}">{{ icon(STATUS[k][0], "h-3.5 w-3.5 shrink-0" ~ (" qa-pulse" if k == "running" else "")) }}{{ counts[k] }} {{ STATUS[k][4]|lower }}</span>
+{%- endfor -%}
+</span>
+{%- endif -%}
+{%- endmacro -%}
+
+{#- ds StepDots: one dot per result, oldest first. -#}
+{%- macro step_dots(kinds, label="Recent results") -%}
+{%- if not kinds -%}<span class="text-xs text-qa-ink-3">Never run</span>
+{%- else -%}
+<span role="img" aria-label="{{ label }}" data-tip="{{ label }}: {{ kinds|join(', ') }}" class="inline-flex items-center gap-[3px]">
+{%- for k in kinds %}{% if k in ('pending', 'queued') %}<i class="block h-2 w-2 shrink-0 rounded-full border-[1.5px] border-qa-line-strong"></i>{% else %}<i class="block h-2 w-2 shrink-0 rounded-full {{ STATUS[k][3] }}{% if k == 'running' %} qa-breathe{% endif %}"></i>{% endif %}{% endfor -%}
+</span>
+{%- endif -%}
+{%- endmacro -%}
+
+{#- An entity name with its kind icon (ds EntityName / EntityRef). -#}
+{%- macro entity(icon_name, text, href=None, k=None, cls="", mono=False) -%}
+{%- set ic = icon(icon_name, "h-3.5 w-3.5 shrink-0 self-center " ~ (STATUS[k][1] if k else "text-qa-ink-3")) -%}
+{%- if href -%}
+<a href="{{ href }}" class="{{ REF_CLASS }} {{ cls }}" title="{{ text }}">{{ ic }}<span class="min-w-0 overflow-hidden text-ellipsis{% if mono %} tabular-nums{% endif %}">{{ text }}</span></a>
+{%- else -%}
+<span class="inline-flex min-w-0 max-w-full items-baseline gap-1.5 whitespace-nowrap {{ cls }}" title="{{ text }}">{{ ic }}<span class="min-w-0 overflow-hidden text-ellipsis{% if mono %} tabular-nums{% endif %}">{{ text }}</span></span>
+{%- endif -%}
+{%- endmacro -%}
+
+{#- ds StackedRef: the subject over its owner, on a hairline "└" connector. -#}
+{%- macro stacked(subject, owner, extra=None) -%}
+<span class="flex min-w-0 flex-col">
+  <span class="flex min-w-0 items-center text-qa-sm">{{ subject }}</span>
+  <span class="relative flex min-w-0 items-center gap-1.5 pl-4 text-xs">
+    <span aria-hidden="true" class="pointer-events-none absolute left-[6px] top-0 h-1/2 w-[7px] rounded-bl-qa-sm border-b border-l border-qa-line-strong"></span>
+    <span class="flex min-w-0 shrink items-center">{{ owner }}</span>
+    {%- if extra %}<span aria-hidden="true" class="shrink-0 text-qa-ink-3">·</span><span class="-mx-1 min-w-8 shrink-[4] truncate px-1 text-qa-ink-2">{{ extra }}</span>{% endif %}
+  </span>
+</span>
+{%- endmacro -%}
+
+{#- ds Checkbox (a native input styled as the 16px box). -#}
+{%- macro checkbox(name="", value="", checked=False, label=None, attrs="") -%}
+<label class="group/check -m-1 grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-qa-md" {% if label %}aria-label="{{ label }}"{% endif %} onclick="event.stopPropagation()">
+  <input type="checkbox" class="peer sr-only" {% if name %}name="{{ name }}"{% endif %} {% if value != "" %}value="{{ value }}"{% endif %} {% if checked %}checked{% endif %} {{ attrs|safe }}>
+  <span class="qa-check grid h-4 w-4 place-items-center rounded-[4px] border border-qa-line-strong bg-qa-field transition-colors duration-150 group-hover/check:border-qa-ink-3">{{ icon("check", "h-3 w-3", 3) }}</span>
+</label>
+{%- endmacro -%}
+
+{#- ds KpiStrip: tiles = [{key,label,value,lead,aside,bars,href,selected,tip,static}] (tiles without a value are not drawn). -#}
+{%- macro kpi_strip(tiles, label="At a glance") -%}
+{%- set shown = tiles|selectattr("value")|list -%}
+{%- if shown -%}
+{%- set n = shown|length -%}
+<section aria-label="{{ label }}" class="overflow-hidden rounded-qa-lg border border-qa-line bg-qa-surface" data-testid="kpi-strip">
+<div class="-mb-px -mr-px grid grid-cols-2 {{ {1:'sm:grid-cols-1',2:'sm:grid-cols-2'}.get(n, 'sm:grid-cols-3') }} {{ {1:'lg:grid-cols-1',2:'lg:grid-cols-2',3:'lg:grid-cols-3',4:'lg:grid-cols-4',5:'lg:grid-cols-5'}.get(n, 'lg:grid-cols-6') }}">
+{%- for t in shown %}
+<div class="min-w-0 border-b border-r border-qa-line [&:last-child:nth-child(odd)]:col-span-2 sm:[&:last-child:nth-child(odd)]:col-span-1" data-kpi="{{ t.key }}">
+{%- set body = "flex h-full min-h-18 min-w-0 flex-col justify-between gap-1 px-3.5 py-2.5 text-left" -%}
+{%- if t.href %}<a href="{{ t.href }}" class="{{ body }} w-full cursor-pointer no-underline transition-colors duration-150 hover:bg-qa-hover{% if t.selected %} qa-row-selected{% endif %}">{% else %}<div class="{{ body }}">{% endif %}
+  <span class="truncate text-xs font-medium text-qa-ink-2"{% if t.tip %} data-tip="{{ t.tip }}"{% endif %}>{% if t.tip %}<span class="underline decoration-dotted decoration-qa-ink-3 underline-offset-2">{{ t.label }}</span>{% else %}{{ t.label }}{% endif %}</span>
+  <span class="flex min-w-0 items-end justify-between gap-3">
+    <span class="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+      {% if t.lead %}<span class="flex shrink-0 self-center">{{ t.lead }}</span>{% endif %}
+      <span class="text-qa-stat font-semibold leading-7 tracking-[-0.02em] tabular-nums text-qa-ink">{{ t.value }}</span>
+      {% if t.aside %}<span class="min-w-0 truncate text-xs text-qa-ink-2">{{ t.aside }}</span>{% endif %}
+    </span>
+    {%- if t.bars %}
+    <div role="group" aria-label="Runs per day, last 7 days" class="flex shrink-0 items-end gap-0.5" style="height:28px">
+      {%- for b in t.bars.days %}
+      {%- set h = ([3, (b.total / t.bars.top * 28)|round|int]|max) if b.total else 2 -%}
+      <a href="{{ t.bars.href }}{{ '' if t.bars.selected == b.key else b.key }}" aria-label="{{ b.label }}" data-tip="{{ b.label }}" aria-pressed="{{ 'true' if t.bars.selected == b.key else 'false' }}" class="flex cursor-pointer items-end rounded-[3px] px-px hover:bg-qa-hover" style="height:28px">
+        <span class="flex w-2 flex-col-reverse overflow-hidden rounded-[2px] {% if t.bars.selected and t.bars.selected != b.key %}opacity-35{% endif %} {% if not b.total %}bg-qa-line{% endif %}" style="height:{{ h }}px">
+          {%- for seg in b.segments %}<span class="block w-full shrink-0 {{ STATUS[seg[0]][3] }}" style="height:{{ (seg[1] / b.total * 100)|round(2) }}%"></span>{% endfor -%}
+        </span>
+      </a>
+      {%- endfor %}
+    </div>
+    {%- endif %}
+  </span>
+{% if t.href %}</a>{% else %}</div>{% endif %}
+</div>
+{%- endfor %}
+</div>
+</section>
+{%- endif -%}
+{%- endmacro -%}
+
+{#- ds EmptyState -#}
+{%- macro empty_state(icon_name, title, body=None, size="md") -%}
+<div class="flex flex-col items-center justify-center px-6 text-center {{ 'py-8' if size == 'sm' else 'py-14' }}">
+  <span class="mb-3 grid h-10 w-10 place-items-center rounded-qa-lg border border-qa-line bg-qa-surface-2 text-qa-ink-2">{{ icon(icon_name, "h-5 w-5") }}</span>
+  <h2 class="font-semibold text-qa-ink {{ 'text-qa-sm' if size == 'sm' else 'text-qa-base' }}">{{ title }}</h2>
+  {% if body %}<div class="mt-1 max-w-md text-qa-sm leading-relaxed text-qa-ink-2">{{ body }}</div>{% endif %}
+  {% if caller %}<div class="mt-4 flex flex-wrap items-center justify-center gap-2">{{ caller() }}</div>{% endif %}
+</div>
+{%- endmacro -%}
+
+{#- ds PageHeader: title row (title, one badge, actions), meta facts, then the caller's band (KPI strip), then tabs. -#}
+{%- macro page_header(title, badge=None, meta=[], actions=None, tabs=None, tab_value=None) -%}
+{%- set facts = meta|select|list -%}
+<header class="shrink-0 border-b border-qa-line bg-qa-surface">
+  <div class="flex min-h-13 flex-col gap-2 px-4 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
+    <div class="min-w-0 flex-1 sm:basis-56">
+      <div class="flex min-w-0 items-center gap-2.5">
+        <h1 class="min-w-0 truncate text-qa-title font-semibold tracking-[-0.015em] text-qa-ink" tabindex="-1">{{ title }}</h1>
+        {% if badge %}<span class="flex shrink-0 items-center">{{ badge }}</span>{% endif %}
+      </div>
+      {%- if facts %}
+      <span class="mt-0.5 block min-w-0 overflow-hidden text-xs leading-5 text-qa-ink-2"><span class="-ml-4 flex min-w-0 flex-wrap items-center gap-y-0.5">
+        {%- for f in facts %}<span class="inline-flex min-w-0 items-center"><span aria-hidden="true" class="w-4 shrink-0 text-center text-qa-ink-3">·</span><span class="inline-flex min-w-0 items-center gap-1.5">{{ f }}</span></span>{% endfor -%}
+      </span></span>
+      {%- endif %}
+    </div>
+    {% if actions %}<div class="flex flex-wrap items-center gap-2 sm:shrink-0">{{ actions }}</div>{% endif %}
+  </div>
+  {%- if caller %}{% set band = caller() %}{% if band|trim %}<div class="px-4 pb-3">{{ band }}</div>{% endif %}{% endif %}
+  {%- if tabs %}
+  <div class="px-2"><div role="tablist" class="flex h-9 max-w-full items-stretch gap-1 overflow-x-auto no-scrollbar">
+    {%- for t in tabs %}
+    {%- set active = t[0] == tab_value -%}
+    <a role="tab" aria-selected="{{ 'true' if active else 'false' }}" href="{{ t[3] }}" class="relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap px-2 text-qa-sm font-medium no-underline transition-colors duration-150 {{ 'text-qa-ink after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:rounded-full after:bg-qa-indicator' if active else 'text-qa-ink-3 hover:text-qa-ink' }}">{{ t[1] }}{% if t[2] is not none %}<span class="text-xs font-normal tabular-nums text-qa-ink-3">{{ t[2] }}</span>{% endif %}</a>
+    {%- endfor %}
+  </div></div>
+  {%- endif %}
+</header>
+{%- endmacro -%}
+
+{#- ds Toolbar: search (filters the rows of `target` client-side), Filters (static), "N shown", right side. -#}
+{%- macro toolbar(placeholder, target, count=None, width="w-full sm:w-80", right=None) -%}
+<div class="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b border-qa-line px-3 py-2">
+  <div class="min-w-0 {{ width }}">
+    <div class="relative w-full min-w-0">
+      {{ icon("search", "pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-qa-ink-3") }}
+      <input type="search" placeholder="{{ placeholder }}" aria-label="{{ placeholder }}" data-search="{{ target }}" class="{{ FIELD_INPUT }} pl-8 [&::-webkit-search-cancel-button]:appearance-none">
+    </div>
+  </div>
+  {{ button("Filters", "sliders", static=True) }}
+  <span class="ml-auto flex shrink-0 items-center gap-2">
+    {% if count is not none %}<span class="text-xs tabular-nums text-qa-ink-3" data-shown="{{ target }}">{{ count }} shown</span>{% endif %}
+    {% if right %}{{ right }}{% endif %}
+  </span>
+</div>
+{%- endmacro -%}
+
+{#- ds InlineAlert -#}
+{%- macro alert(tone, text) -%}
+{%- set spec = {"danger": ("circle-alert", "bg-qa-fail-soft text-qa-fail"), "success": ("circle-check", "bg-qa-ok-soft text-qa-ok"), "warning": ("triangle-alert", "bg-qa-err-soft text-qa-err"), "info": ("info", "bg-qa-surface-2 text-qa-ink-2")}[tone] -%}
+<div role="{{ 'alert' if tone in ('danger', 'warning') else 'status' }}" class="flex items-start gap-2 rounded-qa-md px-3 py-2.5 text-qa-sm {{ spec[1] }}">{{ icon(spec[0], "mt-0.5 h-4 w-4 shrink-0") }}<div class="min-w-0 flex-1">{{ text }}</div></div>
+{%- endmacro -%}
+
+{#- A ⋯ row menu: items = [(label, icon, kind, payload, danger)] where kind is href | post | static. -#}
+{%- macro row_menu(items, label="Actions", next=None) -%}
+<div class="relative" data-menu>
+  <button type="button" data-menu-trigger aria-haspopup="menu" aria-label="{{ label }}" class="inline-grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-qa-md text-qa-ink-3 transition-colors duration-150 hover:bg-qa-hover hover:text-qa-ink" onclick="event.stopPropagation()">{{ icon("more", "h-3.5 w-3.5") }}</button>
+  <div role="menu" data-menu-panel hidden class="{{ POPOVER_PANEL }} absolute right-0 top-full z-50 mt-1 w-52 p-1 text-left">
+    {%- for it in items %}
+    {%- if it == "separator" %}<div class="-mx-1 my-1 h-px bg-qa-line"></div>
+    {%- elif it[2] == "href" %}<a role="menuitem" href="{{ it[3] }}" class="{{ MENU_ITEM }} no-underline" {% if it[3].startswith('/artifacts') %}target="_blank" rel="noopener"{% endif %}>{{ icon(it[1], "h-3.5 w-3.5 shrink-0 opacity-80") }}{{ it[0] }}</a>
+    {%- elif it[2] == "post" %}<form method="post" action="{{ it[3] }}" class="m-0" {% if it[4] %}data-confirm="{{ it[5] if it|length > 5 else 'Delete this? This cannot be undone.' }}"{% endif %}>{% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}{% for k, v in (it[6] if it|length > 6 else {}).items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}<button type="submit" role="menuitem" class="{{ MENU_ITEM }} {{ MENU_ITEM_DANGER if it[4] else '' }}">{{ icon(it[1], "h-3.5 w-3.5 shrink-0 opacity-80") }}{{ it[0] }}</button></form>
+    {%- elif it[2] == "js" %}<button type="button" role="menuitem" class="{{ MENU_ITEM }}" {{ it[3]|safe }}>{{ icon(it[1], "h-3.5 w-3.5 shrink-0 opacity-80") }}{{ it[0] }}</button>
+    {%- else %}<button type="button" role="menuitem" class="{{ MENU_ITEM }}" data-static="{{ it[0] }}">{{ icon(it[1], "h-3.5 w-3.5 shrink-0 opacity-80") }}{{ it[0] }}</button>
+    {%- endif %}
+    {%- endfor %}
+  </div>
+</div>
+{%- endmacro -%}

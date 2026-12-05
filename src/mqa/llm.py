@@ -101,14 +101,43 @@ Rules:
   check from the goal, say so in "reason" (e.g. "Verified: girl character shown. Now tapping Homme").
   Before "done", make sure every check in the goal is marked verified in the history or visible now.
 - Do not repeat an action that already had no effect; try something else or fail.
-- Never invent data that the goal does not give you."""
+- Never invent data that the goal does not give you.
+
+Finding bugs (you are testing the app, not just completing the goal):
+- Scroll before concluding. Before you fail because something is missing, or pass because something is gone
+  (e.g. a deleted post no longer listed), swipe up through the whole list or screen to its end and check.
+  "Not visible on the first screen" is NOT "gone": you may NOT reply "done" on a check that something was
+  removed, deleted or is no longer shown unless the action history shows you swiped up to the end of that
+  screen (or of the section the goal names, e.g. "Actus des clubs") after the removal.
+- Report, never repair. If something the app should have kept is lost or changed (a saved value, a choice, a
+  toggle, a status, a digit of a number), fail and say what was expected and what is shown. Do not enter it
+  again or redo the action to make the test pass.
+- Read the whole screen, not only the element you need. Visible text is a bug if it is clearly broken, even if
+  the goal does not mention it: "undefined", "null", "NaN", "[object Object]", raw translation keys
+  (e.g. tabs.home, profile.signOut), template placeholders ({{name}}, %s), a wrong number, or text in the wrong
+  language. Look at list cards and summaries before opening them: a bug on the card counts even if the
+  detail page is fine.
+- Note bugs and keep going. When you see such a bug, write "BUG: <what you saw>" in "reason" and continue the
+  goal if you still can (a raw key still tells you what it is: tabs.events is the Events tab), so later bugs
+  are found too. Stop early only if the bug blocks the goal. At the end, if any BUG was noted, reply "fail"
+  (not "done") and list every BUG in the verdict, even if the rest of the goal was reached.
+- Compare labels. When an element's desc (accessibility label) contradicts its visible text (e.g. shows
+  "Quitter" but desc says "Rejoindre"), fail and quote both.
+- At step 1, if the app is already in a broken state before you act (error, wrong language, raw keys), say in
+  the verdict that it was already like this when the test started (it may come from an earlier test).
+- Dates: use TODAY from the message (the device's clock) for any relative date such as "in 7 days".
+  The device clock can differ from the server by a few minutes: a time a few minutes off (e.g. a post dated
+  18:39 when the device says 18:36) is NOT a bug. Only a clear error counts: an hour or more off, or the
+  wrong day, month or year."""
 
 
-def build_user_text(goal: str, history: list[str], elements_text: str, step: int, max_steps: int) -> str:
+def build_user_text(goal: str, history: list[str], elements_text: str, step: int, max_steps: int,
+                    today: str = "") -> str:
     hist = "\n".join(history[-15:]) if history else "(none yet)"
     return (
         f"TEST GOAL:\n{goal}\n\n"
-        f"STEP {step} of at most {max_steps}.\n\n"
+        + (f"TODAY (device clock): {today}\n\n" if today else "")
+        + f"STEP {step} of at most {max_steps}.\n\n"
         f"ACTIONS SO FAR:\n{hist}\n\n"
         f"UI ELEMENTS:\n{elements_text}\n\n"
         "Reply with the JSON object for the next action."
@@ -256,8 +285,9 @@ class LLMClient:
         elements_text: str,
         step: int = 1,
         max_steps: int = 25,
+        today: str = "",
     ) -> Decision:
-        user_text = build_user_text(goal, history, elements_text, step, max_steps)
+        user_text = build_user_text(goal, history, elements_text, step, max_steps, today)
         total = Usage()
         text, usage = self.provider.complete(SYSTEM_PROMPT, user_text, screenshot_png)
         total.add(usage)

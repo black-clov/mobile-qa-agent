@@ -10,10 +10,10 @@ on:
     inputs:
       suite:
         description: "Test file or folder to run"
-        default: suites/eidmaj
+        default: suites/wirky-connect
       apk_release:
         description: "Release tag holding the APK (empty = no APK needed, e.g. for examples/tests)"
-        default: eidmaj-apk
+        default: wirky-connect-apk
       max_minutes:
         description: "Genymotion safety limit in minutes (device is stopped after this)"
         default: "40"
@@ -49,8 +49,8 @@ jobs:
       LLM_MODEL: ${{ secrets.LLM_MODEL }}
       GENYMOTION_API_TOKEN: ${{ secrets.GENYMOTION_API_TOKEN }}
       GENYMOTION_RECIPE: ${{ secrets.GENYMOTION_RECIPE }}
-      MQA_TEST_EMAIL: ${{ secrets.MQA_TEST_EMAIL }}
-      MQA_TEST_PASSWORD: ${{ secrets.MQA_TEST_PASSWORD }}
+      WIRKY_TEST_EMAIL: ${{ secrets.WIRKY_TEST_EMAIL }}
+      WIRKY_TEST_PASSWORD: ${{ secrets.WIRKY_TEST_PASSWORD }}
       DEVICE_MODE: genymotion
       # Inputs go through env, never straight into shell code.
       SUITE: ${{ inputs.suite }}
@@ -82,7 +82,7 @@ jobs:
           gh release download "$APK_RELEASE" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir /tmp/apk
           n=$(ls /tmp/apk/*.apk | wc -l)
           if [ "$n" -ne 1 ]; then echo "::error::Release $APK_RELEASE must hold exactly one .apk (found $n)"; exit 1; fi
-          mv /tmp/apk/*.apk apps/eidmaj.apk
+          mv /tmp/apk/*.apk apps/wirky-connect.apk
           ls -lh apps/
 
       - name: Install Android platform-tools

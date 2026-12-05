@@ -127,3 +127,20 @@ def test_anthropic_provider_plain_model_and_refusal(monkeypatch):
     with pytest.raises(LLMError, match="declined"):
         prov.complete("sys", "hello", b"")
     assert "fallbacks" not in captured and "output_config" not in captured
+
+
+def test_user_text_includes_device_date_only_when_known():
+    from mqa.llm import build_user_text
+    assert "TODAY (device clock): Friday 2026-12-04" in build_user_text("g", [], "", 1, 9, "Friday 2026-12-04")
+    assert "TODAY" not in build_user_text("g", [], "", 1, 9)
+
+
+def test_prompt_has_bug_finding_rules():
+    from mqa.llm import SYSTEM_PROMPT
+    for rule in ("Scroll before concluding", "Report, never repair", "Read the whole screen", "Compare labels"):
+        assert rule in SYSTEM_PROMPT
+
+
+def test_prompt_tolerates_small_clock_differences():
+    from mqa.llm import SYSTEM_PROMPT
+    assert "a few minutes" in SYSTEM_PROMPT and "an hour or more off" in SYSTEM_PROMPT

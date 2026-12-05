@@ -1,0 +1,73 @@
+{#- features/runs/RunsTable.tsx: status gutter, the run (ref over plan · device), outcome bar, first failure, started. -#}
+{%- import "_ds.html" as ds with context -%}
+{%- macro runs_table(runs, next) -%}
+<div class="w-full min-w-0 overflow-x-auto @container">
+<table class="w-full border-collapse text-left text-qa-sm text-qa-ink table-fixed min-w-[720px]" aria-label="Test runs">
+  <thead class="bg-qa-surface-2 sticky top-0 z-10 [&_th]:shadow-[inset_0_-1px_0_var(--qa-line)]">
+    <tr>
+      <th scope="col" class="h-8 border-b border-qa-line text-xs font-medium text-qa-ink-2 w-9 pl-3 pr-0">{{ ds.checkbox(label="Select all runs", attrs='data-select-all="runs"') }}</th>
+      <th scope="col" class="h-8 border-b border-qa-line text-xs font-medium text-qa-ink-2 w-10 px-1 text-center"><span class="sr-only">Status</span></th>
+      <th scope="col" class="h-8 border-b border-qa-line px-3 text-xs font-medium text-qa-ink-2">Run</th>
+      <th scope="col" class="h-8 border-b border-qa-line px-3 text-xs font-medium text-qa-ink-2 w-[200px]">Outcome</th>
+      <th scope="col" class="h-8 border-b border-qa-line px-3 text-xs font-medium text-qa-ink-2 hidden @min-[860px]:table-cell">First failure</th>
+      <th scope="col" class="h-8 border-b border-qa-line px-3 text-xs font-medium text-qa-ink-2 w-[150px] text-right">Started</th>
+      <th scope="col" class="h-8 border-b border-qa-line w-9 px-1"><span class="sr-only">Actions</span></th>
+    </tr>
+  </thead>
+  <tbody data-rows="runs">
+    {%- for r in runs %}
+    {%- set live = r.kind in ("running", "queued") -%}
+    {%- set bad = (r.counts.get("failed", 0) or 0) + (r.counts.get("error", 0) or 0) -%}
+    {%- set failing = r["items"]|selectattr("status", "in", ["failed", "error"])|map(attribute="case_id")|select|join(",") -%}
+    <tr data-row data-href="/app/runs/{{ r.id }}{{ '/live' if r.kind in ('running', 'queued') else '' }}" data-text="{{ (r.id|ref ~ ' ' ~ r.label ~ ' ' ~ r.device)|lower }}" tabindex="0" role="link" class="h-[50px] border-b border-qa-line transition-colors duration-150 last:border-b-0 group cursor-pointer hover:bg-qa-hover [&>td:not(:last-child)]:overflow-hidden">
+      <td class="px-3 py-1.5 align-middle w-9 pl-3 pr-0">{{ ds.checkbox(label="Select " ~ r.id|ref, attrs='data-select="runs" value="' ~ r.id ~ '"') }}</td>
+      <td class="py-1.5 align-middle w-10 px-1 text-center">{{ ds.status(r.kind, "gutter") }}</td>
+      <td class="px-3 py-1.5 align-middle overflow-hidden">
+        {{ ds.stacked(ds.entity("run", r.id|ref, "/app/runs/" ~ r.id, r.kind, mono=True), ds.entity(r.plan_kind, r.plan, ("/app/plans/" ~ r.suite_id) if r.suite_id else None, cls="font-normal text-qa-ink-2"), r.device) }}
+      </td>
+      <td class="px-3 py-1.5 align-middle overflow-hidden">
+        <span class="flex w-full max-w-40 flex-col gap-1">
+          {{ ds.status_bar(r.counts, r.total, 6) }}
+          {%- if live %}<span class="text-qa-2xs tabular-nums text-qa-ink-3">{{ r.done }} / {{ r.total }} done</span>{% endif %}
+        </span>
+      </td>
+      <td class="px-3 py-1.5 align-middle overflow-hidden hidden @min-[860px]:table-cell">
+        {%- if r.first_failure %}
+        <span class="flex min-w-0 flex-col gap-0.5">
+          <span class="truncate text-qa-sm text-qa-fail" title="{{ r.first_failure.title }}">{{ r.first_failure.title }}</span>
+          {% if r.first_failure.verdict %}<span class="truncate text-xs text-qa-ink-3" title="{{ r.first_failure.verdict }}">{{ r.first_failure.verdict }}</span>{% endif %}
+        </span>
+        {%- elif r.error %}<span class="line-clamp-2 text-xs text-qa-err" title="{{ r.error }}">{{ r.error }}</span>
+        {%- else %}<span class="text-qa-ink-3">—</span>{% endif %}
+      </td>
+      <td class="px-3 py-1.5 align-middle text-right">
+        <span class="flex flex-col items-end gap-0.5">
+          <span class="text-xs text-qa-ink-2" title="{{ r.created_at|when }}">{{ r.created_at|ago }}</span>
+          <span class="inline-flex items-center gap-1 text-qa-2xs tabular-nums text-qa-ink-3">{% if live %}{{ icon("running", "h-2.5 w-2.5 qa-pulse text-qa-run") }}{% endif %}{{ r.duration|dur if r.duration else "queued" }} · {{ r.cost_usd|money }}</span>
+        </span>
+      </td>
+      <td class="py-1.5 align-middle text-right relative px-1" onclick="event.stopPropagation()">
+        <span class="pointer-events-none absolute inset-y-0 right-10 flex items-center gap-0.5 bg-qa-hover pl-2 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100">
+          {%- if live %}
+          <form method="post" action="/runs/{{ r.id }}/cancel" class="m-0 inline-flex"><input type="hidden" name="next" value="{{ next }}">{{ ds.icon_button("circle-stop", "Stop run", "sm", attrs='type="submit"')|replace('type="button" ', '') }}</form>
+          {{ ds.icon_button("monitor", "Watch live", "sm", href="/app/runs/" ~ r.id ~ "/live") }}
+          {%- else %}
+          {%- if bad and failing %}{{ ds.icon_button("refresh", "Rerun " ~ bad ~ " failed", "sm", attrs='data-dialog-open="run-dialog" data-run-target="cases:' ~ failing ~ '" data-run-label="Failed cases of ' ~ r.id|ref ~ ' (' ~ bad ~ ')"') }}{% endif %}
+          {{ ds.icon_button("git-compare", "Compare with previous", "sm", static=True) }}
+          {%- endif %}
+          {{ ds.icon_button("link", "Copy link", "sm", attrs='data-copy="/app/runs/' ~ r.id ~ '"') }}
+        </span>
+        {{ ds.row_menu([
+          ("Open run", "eye", "href", "/app/runs/" ~ r.id),
+          ("Watch live" if live else "Last screen", "monitor", "href", "/app/runs/" ~ r.id ~ "/live"),
+          ("Pin to dock", "pin", "static", ""),
+          "separator",
+          ("Delete", "trash", "post", "/runs/" ~ r.id ~ "/delete", True, "Delete " ~ r.id|ref ~ " with its reports and recordings? This cannot be undone."),
+        ], next=next) }}
+      </td>
+    </tr>
+    {%- endfor %}
+  </tbody>
+</table>
+</div>
+{%- endmacro -%}

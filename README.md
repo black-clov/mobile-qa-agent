@@ -56,9 +56,9 @@ max_steps: 25
 clear_data: true      # optional: wipe app data first so each run starts logged out
 ```
 
-**Credentials:** write `${NAME}` in `steps` (for example `${MQA_TEST_PASSWORD}`) and set `NAME` in `.env` or the environment. The real value is used on the device and sent to the LLM, but reports, `results.json`, console output and replay files keep the `${NAME}` placeholder. A missing variable stops the run with a clear error. The built-in `${MQA_RUN_ID}` is unique for each `mqa run`, which is useful for sign-up tests (`qa.${MQA_RUN_ID}@example.com`).
+**Credentials:** write `${NAME}` in `steps` (for example `${WIRKY_TEST_PASSWORD}`) and set `NAME` in `.env` or the environment. The real value is used on the device and sent to the LLM, but reports, `results.json`, console output and replay files keep the `${NAME}` placeholder. A missing variable stops the run with a clear error. The built-in `${MQA_RUN_ID}` is unique for each `mqa run`, which is useful for sign-up tests (`qa.${MQA_RUN_ID}@example.com`).
 
-**Test order:** files in a folder run in alphabetical order on the same device, so a suite whose tests depend on each other can use number prefixes (see [suites/eidmaj](suites/eidmaj)).
+**Test order:** files in a folder run in alphabetical order on the same device, so a suite whose tests depend on each other can use number prefixes (see [suites/wirky-connect](suites/wirky-connect), which starts with a `00_setup_clean_state` test).
 
 Write the checks into `steps`. The agent returns `done` only when everything you asked for is visible, and `fail` when something is missing or the app shows an error. See [examples/login.example.yaml](examples/login.example.yaml) for a template.
 
@@ -89,7 +89,7 @@ A local web app for managing and running tests without editing YAML:
 
 - **Projects:** one per app, with its package name, description and documentation (Markdown notes: test accounts, environments, known issues).
 - **APKs:** upload each build. The package, version and minimum SDK are read from the APK, every version is kept, and you choose which one a run installs.
-- **Test cases:** title, preconditions, numbered steps, expected result, priority, tags, max steps, "start fresh" (wipe app data), and notes. You can reorder, duplicate and import them; import accepts an existing YAML folder such as `suites/eidmaj`, as test cases plus a suite in the same order. The edit page shows exactly what the AI receives.
+- **Test cases:** title, preconditions, numbered steps, expected result, priority, tags, max steps, "start fresh" (wipe app data), and notes. You can reorder, duplicate and import them; import accepts an existing YAML folder such as `suites/wirky-connect`, as test cases plus a suite in the same order. The edit page shows exactly what the AI receives.
 - **Suites:** an ordered set of test cases that runs on one device.
 - **Runs:** pick a suite, all tests, or one test, then an APK, a device (local or Genymotion, with a time limit) and replay on or off. The run page is the live view with a Cancel button. The project's Runs tab keeps the history: status, pass count, time, AI cost, and per-test reports.
 
@@ -98,8 +98,8 @@ Runs go through a queue, one at a time. They use the same engine and `.env` as `
 ### Live page
 
 ```bash
-mqa run suites/eidmaj --live                                   # opens http://localhost:8765/
-mqa run suites/eidmaj --live --device-mode genymotion --live-interval 2
+mqa run suites/wirky-connect --live                                 # opens http://localhost:8765/
+mqa run suites/wirky-connect --live --device-mode genymotion --live-interval 2
 ```
 
 `--live` opens a web page that follows the run as it happens:
@@ -152,9 +152,9 @@ Genymotion bills while a device runs. After each session, check the web console 
 [.github/workflows/mobile-qa.yml](.github/workflows/mobile-qa.yml) has two jobs:
 
 - `unit-tests` runs `pytest` on every push and pull request. It is free.
-- `device-tests` runs only when started by hand (**Actions > mobile-qa > Run workflow**), because it uses paid Genymotion minutes and LLM calls. It downloads the APK from a GitHub Release, starts a Genymotion device, runs the chosen suite (default `suites/eidmaj`) and uploads `runs/` as the `mqa-runs-<n>` artifact, kept for 14 days. Inputs: `suite`, `apk_release` (release tag, default `eidmaj-apk`; leave empty for suites that need no APK) and `max_minutes` (default 40; the job itself times out after 60 minutes).
+- `device-tests` runs only when started by hand (**Actions > mobile-qa > Run workflow**), because it uses paid Genymotion minutes and LLM calls. It downloads the APK from a GitHub Release, starts a Genymotion device, runs the chosen suite (default `suites/wirky-connect`) and uploads `runs/` as the `mqa-runs-<n>` artifact, kept for 14 days. Inputs: `suite`, `apk_release` (release tag, default `wirky-connect-apk`; leave empty for suites that need no APK) and `max_minutes` (default 40; the job itself times out after 60 minutes).
 
-**The APK:** it is too large for git, so publish it once as a release asset. Go to **GitHub > Releases > Draft a new release**, create the tag `eidmaj-apk`, attach the `.apk` (exactly one), and publish. To update it, delete the old asset and upload the new one. Release assets are visible to anyone who can see the repo.
+**The APK:** it is too large for git, so publish it once as a release asset. Go to **GitHub > Releases > Draft a new release**, create the tag `wirky-connect-apk`, attach the `.apk` (exactly one), and publish. To update it, delete the old asset and upload the new one. Release assets are visible to anyone who can see the repo.
 
 Add these in **GitHub > repo Settings > Secrets and variables > Actions > New repository secret**:
 

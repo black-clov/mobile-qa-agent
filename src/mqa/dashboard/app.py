@@ -80,6 +80,16 @@ def _see_other(url: str) -> RedirectResponse:
     return RedirectResponse(url, status_code=303)
 
 
+def _back(next_url: str, fallback: str, **query) -> str:
+    """Where a form goes after its action: `next` when it is a page of the new UI (/app/...), with
+    msg/err appended; otherwise the classic page `fallback` (which already carries its own message)."""
+    from urllib.parse import urlencode
+    if not next_url.startswith("/app") or next_url.startswith("//") or "\\" in next_url or "\n" in next_url:
+        return fallback
+    q = {k: v for k, v in query.items() if v}
+    return next_url + (("&" if "?" in next_url else "?") + urlencode(q) if q else "")
+
+
 def create_app(data_dir: Path = Path("mqa_data"), env_file: str = ".env") -> FastAPI:
     data_dir = Path(data_dir)
     db = DB(data_dir / "mqa.db")
@@ -122,7 +132,11 @@ def create_app(data_dir: Path = Path("mqa_data"), env_file: str = ".env") -> Fas
         return FileResponse(target, media_type=mimetypes.guess_type(target.name)[0] or "application/octet-stream")
 
     # -- projects ----------------------------------------------------------------
-    @app.get("/", response_class=HTMLResponse)
+    @app.get("/", include_in_schema=False)
+    def root():
+        return _see_other("/app")
+
+    @app.get("/classic", response_class=HTMLResponse)
     def home(request: Request, msg: str = "", err: str = ""):
         projects = db.all("""
             SELECT p.*, (SELECT COUNT(*) FROM cases c WHERE c.project_id=p.id) AS n_cases,
@@ -133,10 +147,11 @@ def create_app(data_dir: Path = Path("mqa_data"), env_file: str = ".env") -> Fas
         return page(request, "home.html", projects=projects, msg=msg, err=err)
 
     @app.post("/projects")
-    def create_project(name: str = Form(...), package: str = Form(""), description: str = Form("")):
+    def create_project(name: str = Form(...), package: str = Form(""), description: str = Form(""),
+                       next: str = Form("")):
         pid = db.insert("projects", name=name.strip(), package=package.strip(), description=description.strip(),
                         created_at=time.time())
-        return _see_other(f"/projects/{pid}")
+        return _see_other(_back(next.replace("{pid}", str(pid)), f"/projects/{pid}", msg="Project created"))
 
     @app.get("/projects/{pid}", response_class=HTMLResponse)
     def project_page(request: Request, pid: int, tab: str = "overview", msg: str = "", err: str = ""):
@@ -209,33 +224,39 @@ def create_app(data_dir: Path = Path("mqa_data"), env_file: str = ".env") -> Fas
     @app.post("/projects/{pid}/cases")
     def create_case(pid: int, title: str = Form(...), preconditions: str = Form(""), steps: str = Form(...),
                     expected: str = Form(""), priority: str = Form("medium"), tags: str = Form(""),
-                    max_steps: int = Form(25), clear_data: Optional[str] = Form(None), notes: str = Form("")):
+                    max_steps: int = Form(25), clear_data: Optional[str] = Form(None), notes: str = Form(""),
+                    next: str = Form("")):
         project_or_404(pid)
         pos = (db.one("SELECT MAX(position) AS m FROM cases WHERE project_id=?", (pid,))["m"] or 0) + 1
-        db.insert("cases", project_id=pid, position=pos,
-                  **_case_values(title, preconditions, steps, expected, priority, tags, max_steps, clear_data, notes))
-        return _see_other(f"/projects/{pid}?tab=cases&msg=Test+case+created")
+        cid = db.insert("cases", project_id=pid, position=pos,
+                        **_case_values(title, preconditions, steps, expected, priority, tags, max_steps, clear_data,
+                                       notes))
+        return _see_other(_back(next.replace("{cid}", str(cid)), f"/projects/{pid}?tab=cases&msg=Test+case+created",
+                                msg="Test case created"))
 
     @app.post("/cases/{cid}")
     def update_case(cid: int, title: str = Form(...), preconditions: str = Form(""), steps: str = Form(...),
                     expected: str = Form(""), priority: str = Form("medium"), tags: str = Form(""),
-                    max_steps: int = Form(25), clear_data: Optional[str] = Form(None), notes: str = Form("")):
+                    max_steps: int = Form(25), clear_data: Optional[str] = Form(None), notes: str = Form(""),
+                    next: str = Form("")):
         c = case_or_404(cid)
         db.update("cases", cid, **_case_values(title, preconditions, steps, expected, priority, tags, max_steps,
                                                 clear_data, notes))
-        return _see_other(f"/projects/{c['project_id']}?tab=cases&msg=Test+case+saved")
+        return _see_other(_back(next, f"/projects/{c['project_id']}?tab=cases&msg=Test+case+saved",
+                                msg="Test case saved"))
 
     @app.post("/cases/{cid}/duplicate")
-    def duplicate_case(cid: int):
+    def duplicate_case(cid: int, next: str = Form("")):
         c = case_or_404(cid)
         values = {k: c[k] for k in ("preconditions", "steps", "expected", "priority", "tags", "max_steps",
                                     "clear_data", "notes")}
         db.insert("cases", project_id=c["project_id"], title=c["title"] + " (copy)", position=c["position"],
                   updated_at=time.time(), **values)
-        return _see_other(f"/projects/{c['project_id']}?tab=cases&msg=Test+case+duplicated")
+        return _see_other(_back(next, f"/projects/{c['project_id']}?tab=cases&msg=Test+case+duplicated",
+                                msg="Test case duplicated"))
 
     @app.post("/cases/{cid}/move")
-    def move_case(cid: int, direction: str = Form(...)):
+    def move_case(cid: int, direction: str = Form(...), next: str = Form("")):
         c = case_or_404(cid)
         cases = db.all("SELECT id FROM cases WHERE project_id=? ORDER BY position, id", (c["project_id"],))
         ids = [x["id"] for x in cases]
@@ -245,24 +266,26 @@ def create_app(data_dir: Path = Path("mqa_data"), env_file: str = ".env") -> Fas
             ids[i], ids[j] = ids[j], ids[i]
             for pos, case_id in enumerate(ids, 1):
                 db.update("cases", case_id, position=pos)
-        return _see_other(f"/projects/{c['project_id']}?tab=cases")
+        return _see_other(_back(next, f"/projects/{c['project_id']}?tab=cases"))
 
     @app.post("/cases/{cid}/delete")
-    def delete_case(cid: int):
+    def delete_case(cid: int, next: str = Form("")):
         c = case_or_404(cid)
         db.exec("DELETE FROM cases WHERE id=?", (cid,))
         for f in (data_dir / "projects" / str(c["project_id"]) / "tests").glob(f"case_{cid}.*"):
             f.unlink(missing_ok=True)
-        return _see_other(f"/projects/{c['project_id']}?tab=cases&msg=Test+case+deleted")
+        return _see_other(_back(next, f"/projects/{c['project_id']}?tab=cases&msg=Test+case+deleted",
+                                msg="Test case deleted"))
 
     @app.post("/projects/{pid}/import")
-    def import_yaml(pid: int, folder: str = Form(...), make_suite: Optional[str] = Form(None)):
+    def import_yaml(pid: int, folder: str = Form(...), make_suite: Optional[str] = Form(None), next: str = Form("")):
         project_or_404(pid)
         src = Path(folder.strip().strip('"'))
         files = [src] if src.is_file() else sorted(
             f for f in src.glob("*.y*ml") if not f.name.endswith((".replay.yaml", ".replay.yml")))
         if not files:
-            return _see_other(f"/projects/{pid}?tab=cases&err=No+test+YAML+files+found+in+that+folder")
+            return _see_other(_back(next, f"/projects/{pid}?tab=cases&err=No+test+YAML+files+found+in+that+folder",
+                                    err="No test YAML files found in that folder"))
         pos = db.one("SELECT MAX(position) AS m FROM cases WHERE project_id=?", (pid,))["m"] or 0
         new_ids = []
         for f in files:
@@ -282,7 +305,8 @@ def create_app(data_dir: Path = Path("mqa_data"), env_file: str = ".env") -> Fas
             sid = db.insert("suites", project_id=pid, name=f"Imported: {src.name}",
                             description=f"Imported from {src}", created_at=time.time())
             db.set_suite_cases(sid, new_ids)
-        return _see_other(f"/projects/{pid}?tab=cases&msg=Imported+{len(new_ids)}+test+cases")
+        return _see_other(_back(next, f"/projects/{pid}?tab=cases&msg=Imported+{len(new_ids)}+test+cases",
+                                msg=f"Imported {len(new_ids)} test cases"))
 
     # -- suites --------------------------------------------------------------------
     @app.get("/projects/{pid}/suites/new", response_class=HTMLResponse)
@@ -322,7 +346,8 @@ def create_app(data_dir: Path = Path("mqa_data"), env_file: str = ".env") -> Fas
         sid = db.insert("suites", project_id=pid, name=name, description=str(form.get("description", "")).strip(),
                         created_at=time.time())
         db.set_suite_cases(sid, await _suite_case_order(request, pid))
-        return _see_other(f"/projects/{pid}?tab=suites&msg=Suite+created")
+        nxt = str(form.get("next", "")).replace("{sid}", str(sid))
+        return _see_other(_back(nxt, f"/projects/{pid}?tab=suites&msg=Suite+created", msg="Test plan created"))
 
     @app.post("/suites/{sid}")
     async def update_suite(request: Request, sid: int):
@@ -333,15 +358,17 @@ def create_app(data_dir: Path = Path("mqa_data"), env_file: str = ".env") -> Fas
         db.update("suites", sid, name=str(form.get("name", "")).strip() or s["name"],
                   description=str(form.get("description", "")).strip())
         db.set_suite_cases(sid, await _suite_case_order(request, s["project_id"]))
-        return _see_other(f"/projects/{s['project_id']}?tab=suites&msg=Suite+saved")
+        return _see_other(_back(str(form.get("next", "")), f"/projects/{s['project_id']}?tab=suites&msg=Suite+saved",
+                                msg="Test plan saved"))
 
     @app.post("/suites/{sid}/delete")
-    def delete_suite(sid: int):
+    def delete_suite(sid: int, next: str = Form("")):
         s = db.one("SELECT * FROM suites WHERE id=?", (sid,))
         if not s:
             raise HTTPException(404)
         db.exec("DELETE FROM suites WHERE id=?", (sid,))
-        return _see_other(f"/projects/{s['project_id']}?tab=suites&msg=Suite+deleted")
+        return _see_other(_back(next, f"/projects/{s['project_id']}?tab=suites&msg=Suite+deleted",
+                                msg="Test plan deleted"))
 
     # -- APKs ------------------------------------------------------------------------
     def _wrong_type(name: str) -> Optional[str]:
@@ -382,47 +409,47 @@ def create_app(data_dir: Path = Path("mqa_data"), env_file: str = ".env") -> Fas
         return quote_plus(text)
 
     @app.post("/projects/{pid}/apks")
-    async def upload_apk(pid: int, file: UploadFile = File(...), notes: str = Form("")):
+    async def upload_apk(pid: int, file: UploadFile = File(...), notes: str = Form(""), next: str = Form("")):
         p = project_or_404(pid)
         info, err = _store_apk(pid, file, notes)
         if err:
-            return _see_other(f"/projects/{pid}?tab=apks&err={_q(err)}")
+            return _see_other(_back(next, f"/projects/{pid}?tab=apks&err={_q(err)}", err=err))
         msg = f"Uploaded {info.package} {info.version_name} ({info.version_code})"
         if not p["package"]:
             db.update("projects", pid, package=info.package)
         elif p["package"] != info.package:
             msg += f". Note: this project's package is {p['package']}"
-        return _see_other(f"/projects/{pid}?tab=apks&msg={_q(msg)}")
+        return _see_other(_back(next, f"/projects/{pid}?tab=apks&msg={_q(msg)}", msg=msg))
 
     @app.post("/projects/from-apk")
-    async def project_from_apk(file: UploadFile = File(...), name: str = Form("")):
+    async def project_from_apk(file: UploadFile = File(...), name: str = Form(""), next: str = Form("")):
         """Create a project from an APK: name and package come from the APK."""
         bad = _wrong_type(Path(file.filename or "").name)
         if bad:
-            return _see_other(f"/?err={_q(bad)}")
+            return _see_other(f"/app/projects?err={_q(bad)}" if next else f"/classic?err={_q(bad)}")
         pid = db.insert("projects", name=name.strip() or "New app", created_at=time.time())
         info, err = _store_apk(pid, file, "First upload")
         if err:
             db.exec("DELETE FROM projects WHERE id=?", (pid,))
-            return _see_other(f"/?err={_q(err)}")
+            return _see_other(f"/app/projects?err={_q(err)}" if next else f"/classic?err={_q(err)}")
         label = info.label if info.label and not info.label.startswith("@") else info.package.rsplit(".", 1)[-1].title()
         db.update("projects", pid, package=info.package, name=name.strip() or label)
-        return _see_other(f"/projects/{pid}?tab=apks&msg=" + _q(f"Project created from {info.package} "
-                                                                f"{info.version_name}. Next: add test cases."))
+        msg = f"Project created from {info.package} {info.version_name}. Next: add test cases."
+        return _see_other(_back(next.replace("{pid}", str(pid)), f"/projects/{pid}?tab=apks&msg=" + _q(msg), msg=msg))
 
     @app.post("/apks/{aid}/delete")
-    def delete_apk(aid: int):
+    def delete_apk(aid: int, next: str = Form("")):
         a = db.one("SELECT * FROM apks WHERE id=?", (aid,))
         if not a:
             raise HTTPException(404)
         db.exec("DELETE FROM apks WHERE id=?", (aid,))
-        Path(a["path"]).unlink(missing_ok=True)
-        return _see_other(f"/projects/{a['project_id']}?tab=apks&msg=APK+deleted")
+        Path(a["path"].replace("\\", "/")).unlink(missing_ok=True)
+        return _see_other(_back(next, f"/projects/{a['project_id']}?tab=apks&msg=APK+deleted", msg="APK deleted"))
 
     # -- runs ----------------------------------------------------------------------------
     @app.post("/projects/{pid}/runs")
     def start_run(pid: int, target: str = Form(...), apk_id: str = Form(""), device_mode: str = Form("local"),
-                  max_minutes: int = Form(15), use_replay: Optional[str] = Form(None)):
+                  max_minutes: int = Form(15), use_replay: Optional[str] = Form(None), next: str = Form("")):
         project_or_404(pid)
         kind, _, ident = target.partition(":")
         if kind == "suite":
@@ -436,6 +463,13 @@ def create_app(data_dir: Path = Path("mqa_data"), env_file: str = ".env") -> Fas
         elif kind == "all":
             case_ids = [c["id"] for c in db.all("SELECT id FROM cases WHERE project_id=? ORDER BY position, id", (pid,))]
             label, suite_id, case_id = "All test cases", None, None
+        elif kind == "cases":   # a hand-picked set (the new UI's "Run selected", "Rerun failures")
+            valid = {c["id"]: c for c in db.all("SELECT id, position FROM cases WHERE project_id=?", (pid,))}
+            picked = [int(x) for x in ident.split(",") if x.strip().isdigit() and int(x) in valid]
+            if not picked:
+                raise HTTPException(400, "No test cases selected")
+            case_ids = sorted(dict.fromkeys(picked), key=lambda i: (valid[i]["position"], i))
+            label, suite_id, case_id = f"Selected cases: {len(case_ids)} test cases", None, None
         else:
             raise HTTPException(400, "Unknown target")
         try:
@@ -444,31 +478,39 @@ def create_app(data_dir: Path = Path("mqa_data"), env_file: str = ".env") -> Fas
                                  device_mode="genymotion" if device_mode == "genymotion" else "local",
                                  max_minutes=max(5, min(int(max_minutes), 120)), use_replay=bool(use_replay))
         except ValueError as e:
+            if next.startswith("/app"):
+                return _see_other(f"/app/p/{pid}/runs?err={_q(str(e))}")
             return _see_other(f"/projects/{pid}?err=" + str(e).replace(" ", "+"))
-        return _see_other(f"/runs/{run_id}/")
+        return _see_other(_back(next.replace("{rid}", str(run_id)), f"/runs/{run_id}/"))
 
     @app.post("/runs/{rid}/cancel")
-    def cancel_run(rid: int):
+    def cancel_run(rid: int, next: str = Form("")):
         jobs.cancel(rid)
-        return _see_other(f"/runs/{rid}/")
+        return _see_other(_back(next, f"/runs/{rid}/", msg="Cancel requested"))
 
     @app.post("/runs/{rid}/delete")
-    def delete_run(rid: int, back: str = Form("runs")):
+    def delete_run(rid: int, back: str = Form("runs"), next: str = Form("")):
         run = db.one("SELECT * FROM runs WHERE id=?", (rid,))
         if not run:
             raise HTTPException(404)
         back = f"/projects/{run['project_id']}?tab={back if back in TABS else 'runs'}"
+        if next.startswith("/app"):
+            if run["status"] in ("queued", "running"):
+                return _see_other(_back(next, "", err="Cancel the run before deleting it"))
+            back = ""
         if run["status"] in ("queued", "running"):
             return _see_other(back + "&err=" + _q("Cancel the run before deleting it"))
         root = runner.RUNS_DIR.resolve()
         for item in db.all("SELECT run_dir FROM run_items WHERE run_id=?", (rid,)):
             if item["run_dir"]:
-                folder = Path(item["run_dir"]).resolve()
+                folder = Path(item["run_dir"].replace("\\", "/")).resolve()
                 if root in folder.parents:   # only per-test folders inside runs/
                     shutil.rmtree(folder, ignore_errors=True)
         shutil.rmtree(data_dir / "runs" / str(rid), ignore_errors=True)
         db.exec("DELETE FROM run_items WHERE run_id=?", (rid,))
         db.exec("DELETE FROM runs WHERE id=?", (rid,))
+        if not back:
+            return _see_other(_back(next, "", msg=f"RUN-{rid} deleted"))
         return _see_other(back + "&msg=" + _q(f"Run #{rid} deleted"))
 
     @app.get("/runs/{rid}", include_in_schema=False)
@@ -483,8 +525,8 @@ def create_app(data_dir: Path = Path("mqa_data"), env_file: str = ".env") -> Fas
         html = LIVE_PAGE.read_text(encoding="utf-8")
         cancel = (f'<form method="post" action="/runs/{rid}/cancel" style="margin:0">'
                   '<button class="btn-cancel">Cancel run</button></form>') if run["status"] in ("queued", "running") else ""
-        nav = (f'<a class="back" href="/projects/{run["project_id"]}?tab=runs">&larr; Project</a>'
-               f'<a class="back" href="/">Dashboard</a>{cancel}')
+        nav = (f'<a class="back" href="/app/runs/{rid}">&larr; Run details</a>'
+               f'<a class="back" href="/app/p/{run["project_id"]}/runs">Test runs</a>{cancel}')
         style = ("<style>.back{color:var(--accent);text-decoration:none;font-weight:600;margin-right:4px}"
                  ".btn-cancel{font:inherit;font-size:12px;font-weight:650;border:1px solid var(--bad);color:var(--bad);"
                  "background:transparent;border-radius:999px;padding:3px 10px;cursor:pointer}</style>")
@@ -530,4 +572,6 @@ def create_app(data_dir: Path = Path("mqa_data"), env_file: str = ".env") -> Fas
             return FileResponse(last, media_type="image/jpeg")
         return Response(status_code=204)
 
+    from .qalion_ui import register as register_qalion_ui
+    register_qalion_ui(app, db, jobs)
     return app

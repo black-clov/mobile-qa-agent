@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{%- import "_ds.html" as ds with context -%}
+{% block title %}{{ s.name or "New test plan" }}{% endblock %}
+{% block crumbs %}
+<span class="shrink-0 select-none px-0.5 text-qa-line-strong max-md:hidden" aria-hidden="true">/</span>
+<a href="/app/p/{{ p.id }}/plans" class="inline-flex items-center gap-1.5 min-w-10 truncate rounded-qa-md px-1.5 py-[3px] no-underline transition-colors duration-150 hover:bg-qa-hover hover:text-qa-ink text-qa-ink-3 shrink-[2] max-md:hidden">{{ icon("plan", "h-3.5 w-3.5 shrink-0 text-qa-ink-3") }}Test Plans</a>
+<span class="shrink-0 select-none px-0.5 text-qa-line-strong max-md:hidden" aria-hidden="true">/</span>
+<span aria-current="page" class="inline-flex min-w-0 shrink items-center gap-1.5 truncate px-1.5 py-[3px] text-qa-ink font-medium"><span class="min-w-0 truncate">{{ s.name or "New test plan" }}</span></span>
+{% endblock %}
+
+{% block page %}
+{%- set back = ("/app/plans/" ~ s.id) if s.id else ("/app/p/" ~ p.id ~ "/plans") -%}
+<form method="post" action="{{ ('/suites/' ~ s.id) if s.id else ('/projects/' ~ p.id ~ '/suites') }}" class="flex min-h-0 flex-1 flex-col" style="font-family: var(--font-platform)" data-plan-form>
+  <input type="hidden" name="next" value="{{ ('/app/plans/' ~ s.id) if s.id else '/app/plans/{sid}' }}">
+  {%- set actions %}{{ ds.button("Cancel", href=back) }}{{ ds.button("Save" if s.id else "Create plan", "check", "primary", type="submit") }}{% endset %}
+  {{ ds.page_header(s.name or "New test plan", meta=["Tick the cases to run, in the order to run them"], actions=actions) }}
+  <div class="dashboard-scroll min-h-0 flex-1 overflow-y-auto">
+    <div class="mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 py-5">
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div><label class="{{ ds.FIELD_LABEL }}" for="s-name">Name</label><input id="s-name" name="name" required value="{{ s.name }}" class="{{ ds.FIELD_INPUT }}" placeholder="e.g. Smoke" autofocus></div>
+        <div><label class="{{ ds.FIELD_LABEL }}" for="s-desc">Description</label><input id="s-desc" name="description" value="{{ s.description }}" class="{{ ds.FIELD_INPUT }}" placeholder="What it checks (optional)"></div>
+      </div>
+      <section class="overflow-hidden rounded-qa-lg border border-qa-line">
+        <div class="flex min-h-12 items-center gap-2 border-b border-qa-line px-3 py-2">
+          <div class="relative w-full min-w-0 sm:w-80">
+            {{ icon("search", "pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-qa-ink-3") }}
+            <input type="search" placeholder="Search cases" aria-label="Search cases" data-search="plan-cases" class="{{ ds.FIELD_INPUT }} pl-8">
+          </div>
+          <span class="ml-auto text-xs tabular-nums text-qa-ink-3"><span data-picked-count>{{ selected|length }}</span> of {{ cases|length }} selected</span>
+        </div>
+        {%- if not cases %}
+        {{ ds.empty_state("case", "No test cases in this project", "Write test cases first, then group them in a plan.", "sm") }}
+        {%- else %}
+        <table class="w-full border-collapse text-left text-qa-sm text-qa-ink">
+          <thead class="bg-qa-surface-2"><tr>
+            <th class="h-8 border-b border-qa-line w-9 pl-3 pr-0">{{ ds.checkbox(label="Select all", attrs='data-select-all="plan-cases"') }}</th>
+            <th class="h-8 border-b border-qa-line px-3 text-xs font-medium text-qa-ink-2">Test case</th>
+            <th class="h-8 border-b border-qa-line px-3 text-xs font-medium text-qa-ink-2 w-[110px] text-right">Order</th>
+          </tr></thead>
+          <tbody data-rows="plan-cases">
+            {%- for c in cases %}
+            <tr data-row data-text="{{ (c.title ~ ' ' ~ c.tags)|lower }}" class="h-9 border-b border-qa-line last:border-b-0 hover:bg-qa-hover">
+              <td class="px-3 py-1.5 align-middle w-9 pl-3 pr-0">{{ ds.checkbox("case", c.id, c.id in selected, "Include " ~ c.title, 'data-select="plan-cases"') }}</td>
+              <td class="px-3 py-1.5 align-middle">{{ ds.entity("case", c.title) }}{% if c.tags %}<span class="ml-2 text-xs text-qa-ink-3">{{ c.tags }}</span>{% endif %}</td>
+              <td class="px-3 py-1.5 align-middle text-right"><input name="order_{{ c.id }}" value="{{ selected.get(c.id, '') }}" inputmode="numeric" aria-label="Order of {{ c.title }}" class="{{ ds.FIELD_BOX }} h-7 w-16 px-2 text-right text-xs tabular-nums" placeholder="—"></td>
+            </tr>
+            {%- endfor %}
+          </tbody>
+        </table>
+        {%- endif %}
+      </section>
+      <p class="text-xs text-qa-ink-3">Cases without an order number run after the numbered ones, in the project's order.</p>
+    </div>
+  </div>
+</form>
+{% endblock %}

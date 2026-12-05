@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+{%- import "_ds.html" as ds with context -%}
+{%- import "_dialogs.html" as dlg with context -%}
+{% block title %}{{ open_case.title if open_case else "Test Cases" }}{% endblock %}
+{% block crumbs %}
+<span class="shrink-0 select-none px-0.5 text-qa-line-strong max-md:hidden" aria-hidden="true">/</span>
+<span aria-current="page" class="inline-flex min-w-0 shrink items-center gap-1.5 truncate rounded-qa-md px-1.5 py-[3px] text-qa-ink font-medium">{{ icon("case", "h-3.5 w-3.5 shrink-0 text-qa-ink-3") }}<span class="min-w-0 truncate">Test Cases</span></span>
+{% endblock %}
+
+{%- set base_url = "/app/p/" ~ p.id ~ "/cases" -%}
+{%- set q_folder = ("folder=" ~ folder|urlencode) if folder else "" -%}
+{%- macro case_url(cid) -%}{{ base_url }}?{{ (q_folder ~ "&") if q_folder else "" }}case={{ cid }}{%- endmacro -%}
+
+{% block page %}
+<div class="flex min-h-0 flex-1 overflow-hidden bg-qa-surface h-full flex-row" style="font-family: var(--font-platform)">
+  {#- ── Rail: folders (mqa: the cases' tags) ── #}
+  <aside aria-label="Folders" class="{{ 'hidden xl:flex' if open_case else 'hidden md:flex' }} w-[260px] shrink-0 flex-col border-r border-qa-line bg-qa-rail">
+    <div class="flex h-9 shrink-0 items-center gap-1.5 px-3">
+      <span class="text-xs font-medium text-qa-ink-3">Folders</span>
+      <span class="text-qa-2xs tabular-nums text-qa-ink-3">{{ folders|length }}</span>
+      <span class="flex-1"></span>
+      {{ ds.icon_button("check-square", "Select folders", "sm", static=True) }}
+      {{ ds.icon_button("folder-plus", "New folder", "sm", static=True) }}
+    </div>
+    <div class="shrink-0 px-2 pb-2">
+      <div class="relative w-full min-w-0">
+        {{ icon("search", "pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-qa-ink-3") }}
+        <input type="search" placeholder="Search folders" aria-label="Search folders" data-search="folders" class="{{ ds.FIELD_BOX }} h-7 px-2 text-xs pl-7 [&::-webkit-search-cancel-button]:appearance-none">
+      </div>
+    </div>
+    <nav class="dashboard-scroll min-h-0 flex-1 overflow-y-auto px-1.5 pb-2" role="tree" aria-label="Folders" data-rows="folders">
+      <a href="{{ base_url }}" role="treeitem" class="group flex h-6.5 items-center gap-1 rounded-qa-md pr-1.5 pl-1.5 text-xs no-underline transition-colors duration-150 {{ 'qa-row-selected font-medium text-qa-ink' if not folder else 'text-qa-ink-2 hover:bg-qa-hover' }}">
+        {{ icon("case", "h-3.5 w-3.5 shrink-0 text-qa-ink-3") }}<span class="min-w-0 flex-1 truncate">All cases</span><span class="text-qa-2xs tabular-nums text-qa-ink-3">{{ all_count }}</span>
+      </a>
+      <div class="mx-1.5 my-1.5 h-px bg-qa-line"></div>
+      {%- for name, n in folders %}
+      {%- set active = folder == name -%}
+      <div data-row data-text="{{ name|lower }}">
+        <a href="{{ base_url }}?folder={{ name|urlencode }}" role="treeitem" aria-expanded="{{ 'true' if active else 'false' }}" class="group flex h-6.5 items-center gap-1 rounded-qa-md pr-1.5 text-xs no-underline transition-colors duration-150 {{ 'qa-row-selected font-medium text-qa-ink' if active else 'text-qa-ink-2 hover:bg-qa-hover' }}">
+          <span class="inline-grid h-4 w-4 shrink-0 place-items-center text-qa-ink-3">{{ icon("chevron-right", "h-3 w-3 " ~ ("rotate-90" if active else "")) }}</span>
+          {{ icon("folder-open" if active else "folder", "h-3.5 w-3.5 shrink-0 text-qa-ink-3") }}
+          <span class="min-w-0 flex-1 truncate">{{ name }}</span>
+          <span class="text-qa-2xs tabular-nums text-qa-ink-3">{{ n }}</span>
+        </a>
+        {%- if active %}
+        {%- for c in cases %}
+        <a href="{{ case_url(c.id) }}" class="group flex h-6.5 items-center gap-1 rounded-qa-md pr-1.5 pl-[22px] text-xs no-underline transition-colors duration-150 cursor-pointer {{ 'qa-row-open font-medium text-qa-ink' if open_case and open_case.id == c.id else 'text-qa-ink-3 hover:bg-qa-hover hover:text-qa-ink-2' }}">
+          {% if c.kind %}{{ icon(STATUS[c.kind][0], "h-3 w-3 shrink-0 " ~ STATUS[c.kind][1]) }}{% else %}{{ icon("circle-dashed", "h-3 w-3 shrink-0 text-qa-ink-3") }}{% endif %}
+          <span class="min-w-0 flex-1 truncate">{{ c.title }}</span>
+        </a>
+        {%- endfor %}
+        {%- endif %}
+      </div>
+      {%- endfor %}
+    </nav>
+  </aside>
+
+  {#- ── Main column ── #}
+  <div class="{{ 'hidden lg:flex lg:min-w-75' if open_case else 'flex' }} min-w-0 flex-1 flex-col bg-qa-surface">
+    {%- set title = folder if folder else "All cases" -%}
+    {%- set meta = [("Last edit " ~ (last_edit|ago)) if last_edit else None, (cases|length|string ~ " of " ~ all_count|string ~ " cases") if folder else None] -%}
+    {%- set actions %}
+      {{ ds.button("New case", "plus", "primary", href=base_url ~ "/new") }}
+      {{ ds.button("Import", "upload", cls="hidden md:inline-flex", attrs='data-dialog-open="import-dialog"') }}
+      {{ ds.button("Generate with AI", "copilot", "ai", static=True, cls="hidden sm:inline-flex") }}
+    {% endset %}
+    {% call ds.page_header(title, meta=meta, actions=actions) %}
+      {%- if cases and not open_case %}
+      {{ ds.kpi_strip([
+        {"key": "cases", "label": "Cases", "value": kpis.total|string},
+        {"key": "passing", "label": "Passing", "value": kpis.passing|string, "lead": ds.status("passed", "icon"), "aside": ((kpis.rate|string ~ "% of those run") if kpis.rate is not none else None)},
+        {"key": "failing", "label": "Failing", "value": kpis.failing|string, "lead": ds.status("failed", "icon") if kpis.failing else None},
+        {"key": "never", "label": "Never run", "value": kpis.never|string, "lead": ds.status("pending", "icon")},
+        {"key": "median", "label": "Median duration", "tip": "Of each case's last result", "value": (kpis.median|dur) if kpis.median else None},
+      ], "Cases at a glance") }}
+      {%- endif %}
+    {% endcall %}
+    {%- if cases %}
+    {{ ds.toolbar("Search cases", "cases", cases|length, "flex-1 basis-40 md:w-60 md:flex-none", right=ds.button("Sort: Position", "arrow-up-down", "ghost", static=True)) }}
+    {%- endif %}
+    <div class="dashboard-scroll relative min-h-0 flex-1 overflow-y-auto">
+      {%- if not cases %}
+        {% call ds.empty_state("case", "No test cases yet" if not folder else "This folder is empty", "Write a case in plain English: the steps a tester would follow and what should happen. The agent drives the app on a device to check it.") %}
+          {{ ds.button("New case", "plus", "primary", href=base_url ~ "/new") }}
+          {{ ds.button("Import", "upload", attrs='data-dialog-open="import-dialog"') }}
+        {% endcall %}
+      {%- else %}
+      <div class="w-full min-w-0 overflow-x-auto">
+      <table class="w-full border-collapse text-left text-qa-sm text-qa-ink table-fixed {{ 'min-w-[560px]' if open_case else 'min-w-[760px]' }}" aria-label="Test cases">
+        <thead class="bg-qa-surface-2 sticky top-0 z-10 [&_th]:shadow-[inset_0_-1px_0_var(--qa-line)]">
+          <tr>
+            <th scope="col" class="h-8 overflow-hidden text-ellipsis whitespace-nowrap border-b border-qa-line text-xs font-medium text-qa-ink-2 w-9 pl-3 pr-0">{{ ds.checkbox(label="Select all", attrs='data-select-all="cases"') }}</th>
+            <th scope="col" class="h-8 border-b border-qa-line text-xs font-medium text-qa-ink-2 w-10 px-1 text-center"><span class="sr-only">Status</span></th>
+            <th scope="col" class="h-8 overflow-hidden text-ellipsis whitespace-nowrap border-b border-qa-line px-3 text-xs font-medium text-qa-ink-2">Test case</th>
+            {%- if not open_case %}
+            <th scope="col" class="h-8 border-b border-qa-line px-3 text-xs font-medium text-qa-ink-2 w-[96px]">Priority</th>
+            <th scope="col" class="h-8 border-b border-qa-line px-3 text-xs font-medium text-qa-ink-2 w-[150px]">Recent results</th>
+            <th scope="col" class="h-8 border-b border-qa-line px-3 text-xs font-medium text-qa-ink-2 w-[88px] text-right">Steps</th>
+            {%- endif %}
+            <th scope="col" class="h-8 border-b border-qa-line px-3 text-xs font-medium text-qa-ink-2 w-[130px] text-right">Last run</th>
+            <th scope="col" class="h-8 border-b border-qa-line w-9 px-1"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody data-rows="cases">
+          {%- for c in cases %}
+          {%- set selected = open_case and open_case.id == c.id -%}
+          <tr data-row data-id="{{ c.id }}" data-href="{{ case_url(c.id) }}" data-text="{{ (c.title ~ ' ' ~ c.tags ~ ' ' ~ c.steps)|lower }}" tabindex="0" role="link"
+              class="h-[50px] border-b border-qa-line transition-colors duration-150 last:border-b-0 group cursor-pointer {{ 'bg-qa-selected [&>*:first-child]:shadow-[inset_2px_0_0_0_var(--qa-indicator)]' if selected else 'hover:bg-qa-hover' }}">
+            <td class="px-3 py-1.5 align-middle w-9 pl-3 pr-0">{{ ds.checkbox(label="Select " ~ c.title, attrs='data-select="cases" value="' ~ c.id ~ '"') }}</td>
+            <td class="py-1.5 align-middle w-10 px-1 text-center">{{ ds.status(c.kind or "pending", "gutter", None if c.kind else "Never run") }}</td>
+            <td class="px-3 py-1.5 align-middle overflow-hidden">
+              {{ ds.stacked(ds.entity("case", c.title, case_url(c.id)), ds.entity("folder", c.folder), (c.plans|join(", ")) if c.plans else None) }}
+            </td>
+            {%- if not open_case %}
+            <td class="px-3 py-1.5 align-middle">
+              {%- set pr = {"high": ("text-qa-fail", "High"), "medium": ("text-qa-ink-2", "Medium"), "low": ("text-qa-ink-3", "Low")}[c.priority or "medium"] %}
+              <span class="inline-flex items-center gap-1.5 text-xs {{ pr[0] }}">{{ icon("flag", "h-3.5 w-3.5") }}{{ pr[1] }}</span>
+            </td>
+            <td class="px-3 py-1.5 align-middle">{{ ds.step_dots(c.recent) }}</td>
+            <td class="px-3 py-1.5 align-middle text-right tabular-nums text-xs text-qa-ink-2"><span data-tip="Written steps · max agent steps">{{ c.steps_n }} · {{ c.max_steps }}</span></td>
+            {%- endif %}
+            <td class="px-3 py-1.5 align-middle text-right">
+              {%- if c.last %}
+              <span class="flex flex-col items-end gap-0.5"><span class="text-xs text-qa-ink-2">{{ c.last.run_at|ago }}</span><a href="/app/runs/{{ c.last.run_id }}" class="text-qa-2xs tabular-nums text-qa-ink-3 no-underline hover:text-qa-ink" onclick="event.stopPropagation()">{{ c.last.run_id|ref }} · {{ c.last.duration_s|dur }}</a></span>
+              {%- else %}<span class="text-xs text-qa-ink-3">Never run</span>{% endif %}
+            </td>
+            <td class="py-1.5 align-middle text-right relative px-1" onclick="event.stopPropagation()">
+              <span class="pointer-events-none absolute inset-y-0 right-10 flex items-center gap-0.5 bg-qa-hover pl-2 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100">
+                {{ ds.icon_button("play", "Run", "sm", attrs='data-dialog-open="run-dialog" data-run-target="case:' ~ c.id ~ '"') }}
+                {{ ds.icon_button("pencil", "Edit", "sm", href="/app/cases/" ~ c.id ~ "/edit") }}
+              </span>
+              {{ ds.row_menu([
+                ("Open", "eye", "href", case_url(c.id)),
+                ("Edit", "pencil", "href", "/app/cases/" ~ c.id ~ "/edit"),
+                ("Duplicate", "copy", "post", "/cases/" ~ c.id ~ "/duplicate"),
+                "separator",
+                ("Move up", "arrow-up", "post", "/cases/" ~ c.id ~ "/move", False, "", {"direction": "up"}),
+                ("Move down", "arrow-down", "post", "/cases/" ~ c.id ~ "/move", False, "", {"direction": "down"}),
+                "separator",
+                ("Delete", "trash", "post", "/cases/" ~ c.id ~ "/delete", True, "Delete the test case “" ~ c.title ~ "”? Its results stay in past runs."),
+              ], next=here) }}
+            </td>
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+      </div>
+      {%- endif %}
+      {#- BulkBar #}
+      <div class="pointer-events-none sticky bottom-4 z-20 flex justify-center" data-bulk="cases" hidden>
+        <div class="pointer-events-auto flex max-w-[calc(100%-16px)] flex-wrap items-center gap-1.5 rounded-qa-lg border border-qa-line-strong bg-qa-surface px-2 py-1.5 shadow-qa-pop">
+          <span class="px-1.5 text-qa-sm font-medium tabular-nums text-qa-ink" data-bulk-label>0 selected</span>
+          <span class="h-4 w-px bg-qa-line" aria-hidden="true"></span>
+          {{ ds.button("Run selected", "play", "primary", attrs='data-dialog-open="run-dialog" data-run-selected="cases"') }}
+          {{ ds.button("Add to plan", "plan", "ghost", static=True) }}
+          {{ ds.button("Move", "folder", "ghost", static=True) }}
+          <span class="h-4 w-px bg-qa-line" aria-hidden="true"></span>
+          {{ ds.icon_button("x", "Clear selection", "sm", attrs='data-bulk-clear="cases"') }}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {#- ── Side panel: the open case ── #}
+  {%- if open_case %}
+  {%- set c = open_case %}
+  <section aria-label="Case detail" class="flex min-h-0 min-w-0 flex-col bg-qa-surface flex-1 border-l border-qa-line lg:shrink lg:grow-0 lg:basis-[560px]">
+    <div class="flex h-13 shrink-0 items-center gap-2 border-b border-qa-line px-4">
+      {{ icon("case", "h-4 w-4 shrink-0 text-qa-ink-3") }}
+      <h2 class="min-w-0 flex-1 truncate text-qa-base font-semibold">{{ c.title }}</h2>
+      {% if detail.history %}{{ ds.status(detail.history[0].kind, "badge") }}{% endif %}
+      {{ ds.button("Run", "play", "primary", attrs='data-dialog-open="run-dialog" data-run-target="case:' ~ c.id ~ '"') }}
+      {{ ds.button("Edit", "pencil", href="/app/cases/" ~ c.id ~ "/edit") }}
+      {{ ds.row_menu([
+        ("Duplicate", "copy", "post", "/cases/" ~ c.id ~ "/duplicate"),
+        "separator",
+        ("Delete", "trash", "post", "/cases/" ~ c.id ~ "/delete", True, "Delete the test case “" ~ c.title ~ "”? Its results stay in past runs."),
+      ], next=base_url) }}
+      {{ ds.icon_button("x", "Close", "sm", href=base_url ~ (("?" ~ q_folder) if q_folder else "")) }}
+    </div>
+    <div class="dashboard-scroll min-h-0 flex-1 overflow-y-auto">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-qa-line px-4 py-2.5 text-xs text-qa-ink-2">
+        <span class="inline-flex items-center gap-1.5">{{ icon("flag", "h-3.5 w-3.5 text-qa-ink-3") }}{{ (c.priority or "medium")|capitalize }} priority</span>
+        <span class="inline-flex items-center gap-1.5">{{ icon("activity", "h-3.5 w-3.5 text-qa-ink-3") }}Up to {{ c.max_steps }} agent steps</span>
+        {% if c.clear_data %}<span class="inline-flex items-center gap-1.5">{{ icon("refresh", "h-3.5 w-3.5 text-qa-ink-3") }}Fresh start (app data cleared)</span>{% endif %}
+        {% for t in c.tag_list %}<span class="inline-flex h-5 items-center gap-1 rounded-qa-sm border border-qa-line bg-qa-surface-2 px-1.5 text-qa-2xs text-qa-ink-2">{{ icon("tag", "h-3 w-3") }}{{ t }}</span>{% endfor %}
+        <span class="ml-auto text-qa-ink-3">Edited {{ c.updated_at|ago }}</span>
+      </div>
+      <div class="flex flex-col gap-5 px-4 py-4">
+        {%- if c.preconditions %}
+        <section><h3 class="mb-1.5 text-xs font-medium text-qa-ink-3">Preconditions</h3><p class="whitespace-pre-wrap text-qa-sm leading-relaxed">{{ c.preconditions }}</p></section>
+        {%- endif %}
+        <section>
+          <h3 class="mb-1.5 text-xs font-medium text-qa-ink-3">Steps <span class="tabular-nums">{{ detail.steps|length }}</span></h3>
+          <ol class="overflow-hidden rounded-qa-lg border border-qa-line">
+            {%- for s in detail.steps %}
+            <li class="flex gap-3 border-b border-qa-line px-3 py-2 text-qa-sm leading-relaxed last:border-b-0"><span class="w-5 shrink-0 pt-px text-right font-qa-mono text-xs tabular-nums text-qa-ink-3">{{ loop.index }}</span><span class="min-w-0 flex-1 whitespace-pre-wrap">{{ s }}</span></li>
+            {%- endfor %}
+          </ol>
+        </section>
+        {%- if c.expected %}
+        <section><h3 class="mb-1.5 text-xs font-medium text-qa-ink-3">Expected result</h3><p class="whitespace-pre-wrap rounded-qa-md bg-qa-ok-soft px-3 py-2 text-qa-sm leading-relaxed text-qa-ink">{{ c.expected }}</p></section>
+        {%- endif %}
+        {%- if c.notes %}
+        <section><h3 class="mb-1.5 text-xs font-medium text-qa-ink-3">Notes</h3><p class="whitespace-pre-wrap text-qa-sm leading-relaxed text-qa-ink-2">{{ c.notes }}</p></section>
+        {%- endif %}
+        <section>
+          <h3 class="mb-1.5 text-xs font-medium text-qa-ink-3">Results <span class="tabular-nums">{{ detail.history|length }}</span></h3>
+          {%- if detail.history %}
+          <ul class="overflow-hidden rounded-qa-lg border border-qa-line">
+            {%- for h in detail.history %}
+            <li class="flex min-h-11 items-center gap-2.5 border-b border-qa-line px-2 py-1.5 last:border-b-0 hover:bg-qa-hover">
+              {{ ds.status(h.kind, "gutter") }}
+              <span class="flex min-w-0 flex-1 flex-col">
+                <span class="flex items-center gap-2 text-qa-sm">{{ ds.entity("run", h.run_id|ref, "/app/runs/" ~ h.run_id ~ "?exec=" ~ h.position, h.kind, mono=True) }}<span class="text-xs text-qa-ink-3">{{ h.run_at|ago }} · {{ h.steps }} steps · {{ h.duration_s|dur }}</span></span>
+                {% if h.verdict %}<span class="line-clamp-2 text-xs leading-snug text-qa-ink-2">{{ h.verdict }}</span>{% endif %}
+              </span>
+              {% if h.video %}{{ ds.icon_button("video", "Recording", "sm", href=h.video, attrs='target="_blank" rel="noopener"') }}{% endif %}
+              {% if h.report %}{{ ds.icon_button("file-text", "Report", "sm", href=h.report) }}{% endif %}
+            </li>
+            {%- endfor %}
+          </ul>
+          {%- else %}
+          <p class="rounded-qa-md bg-qa-surface-2 px-3 py-3 text-qa-sm text-qa-ink-3">Never run. Run it on a device to see its result here.</p>
+          {%- endif %}
+        </section>
+        <details class="group rounded-qa-lg border border-qa-line">
+          <summary class="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-xs font-medium text-qa-ink-2">{{ icon("chevron-right", "h-3.5 w-3.5 transition-transform group-open:rotate-90") }}What the AI receives</summary>
+          <pre class="whitespace-pre-wrap border-t border-qa-line bg-qa-surface-2 px-3 py-2.5 font-qa-mono text-xs leading-relaxed text-qa-ink-2">{{ detail.goal }}</pre>
+        </details>
+      </div>
+    </div>
+  </section>
+  {%- endif %}
+</div>
+{% endblock %}
+
+{% block dialogs %}
+{{ dlg.run_dialog(p, l_suites, l_cases, l_apks) }}
+{{ dlg.import_dialog(p) }}
+{% endblock %}

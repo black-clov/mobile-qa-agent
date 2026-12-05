@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ "Edit" if s.id else "New" }} suite · {{ p.name }}{% endblock %}
-{% block crumbs %}/ <a href="/">Projects</a> / <a href="/projects/{{ p.id }}?tab=suites">{{ p.name }}</a> / {{ s.name or "New suite" }}{% endblock %}
+{% block crumbs %}/ <a href="/classic">Projects</a> / <a href="/projects/{{ p.id }}?tab=suites">{{ p.name }}</a> / {{ s.name or "New suite" }}{% endblock %}
 {% block content %}
 <h1>{{ "Edit suite" if s.id else "New suite" }}</h1>
 <p class="sub">A suite runs the checked test cases in the order you give them, one after another on the same device.

@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{%- import "_ds.html" as ds with context -%}
+{%- import "_dialogs.html" as dlg with context -%}
+{% block title %}{{ run.id|ref }}{% endblock %}
+{% block crumbs %}
+<span class="shrink-0 select-none px-0.5 text-qa-line-strong max-md:hidden" aria-hidden="true">/</span>
+<a href="/app/p/{{ p.id }}/runs" class="inline-flex items-center gap-1.5 min-w-10 truncate rounded-qa-md px-1.5 py-[3px] no-underline transition-colors duration-150 hover:bg-qa-hover hover:text-qa-ink text-qa-ink-3 shrink-[2] max-md:hidden">{{ icon("run", "h-3.5 w-3.5 shrink-0 text-qa-ink-3") }}Test Runs</a>
+<span class="shrink-0 select-none px-0.5 text-qa-line-strong max-md:hidden" aria-hidden="true">/</span>
+<span aria-current="page" class="inline-flex min-w-0 shrink items-center gap-1.5 px-1.5 py-[3px] text-qa-ink font-medium">{{ ds.status(run.kind, "icon") }}<span class="truncate text-xs tabular-nums">{{ run.id|ref }}</span></span>
+{% endblock %}
+
+{% block page %}
+{%- set live = run.kind in ("running", "queued") -%}
+{%- set base = "/app/runs/" ~ run.id -%}
+{%- set show_live = show_live if show_live is defined else (request.query_params.get("live") == "1" and not open_exec) -%}
+{%- set narrow = open_exec or show_live -%}
+<div class="flex min-h-0 flex-1 overflow-hidden bg-qa-surface h-full flex-row" style="font-family: var(--font-platform)" {% if live and not show_live %}data-autorefresh="4"{% endif %}>
+  <div class="{{ 'hidden lg:flex lg:min-w-75' if narrow else 'flex' }} min-w-0 flex-1 flex-col bg-qa-surface">
+    {%- set actions %}
+      {%- if show_live %}
+      {{ ds.button("Hide screen", "x", href=base) }}
+      {%- else %}
+      {{ ds.button("Watch live" if live else "Last screen", "monitor", "primary" if live else "secondary", href=base ~ "/live") }}
+      {%- endif %}
+      {%- if live %}
+      <form method="post" action="/runs/{{ run.id }}/cancel" class="m-0 inline-flex"><input type="hidden" name="next" value="{{ base ~ ('?live=1' if show_live else '') }}">{{ ds.button("Stop run", "circle-stop", "danger", type="submit") }}</form>
+      {%- elif failing_ids %}
+      {{ ds.button("Rerun " ~ failing_ids|length ~ " failed", "refresh", attrs='data-dialog-open="run-dialog" data-run-target="cases:' ~ failing_ids|join(",") ~ '" data-run-label="Failed cases of ' ~ run.id|ref ~ ' (' ~ failing_ids|length ~ ')"') }}
+      {%- endif %}
+      {{ ds.button("Compare", "git-compare", static=True, cls="hidden md:inline-flex") }}
+      {{ ds.row_menu([("Copy link", "link", "js", 'data-copy="' ~ base ~ '"'), ("Step-by-step replay", "external-link", "href", "/runs/" ~ run.id ~ "/"), ("Pin to dock", "pin", "static", ""), "separator", ("Delete run", "trash", "post", "/runs/" ~ run.id ~ "/delete", True, "Delete " ~ run.id|ref ~ " with its reports and recordings? This cannot be undone.")], next="/app/p/" ~ p.id ~ "/runs") }}
+    {% endset %}
+    {%- set plan_ref = ds.entity("plan", run.plan, "/app/plans/" ~ suite.id) if suite else ds.entity("case", run.plan) -%}
+    {% call ds.page_header(run.id|ref, badge=ds.status(run.kind, "badge"), actions=actions, meta=[
+        plan_ref, ds.entity("smartphone", run.device),
+        ds.entity("package", ((apk.version_name or "?") ~ " (" ~ (apk.version_code or "?") ~ ")") if apk else "App already installed"),
+        "Started " ~ (run.created_at|ago), "Replay on" if run.use_replay else None]) %}
+      <div class="flex flex-col gap-3">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          <div class="min-w-48 flex-1">{{ ds.status_bar(run.counts, run.total, 8) }}</div>
+          {{ ds.status_counts(run.counts) }}
+        </div>
+        {%- if not show_live %}
+        {{ ds.kpi_strip([
+          {"key": "tests", "label": "Executions", "value": (run.done|string ~ " / " ~ run.total|string) if live else run.total|string},
+          {"key": "passed", "label": "Passed", "value": run.passed|string if not live else (run.counts.get("passed", 0)|string), "lead": ds.status("passed", "icon")},
+          {"key": "failed", "label": "Failed", "value": ((run.counts.get("failed", 0) or 0) + (run.counts.get("error", 0) or 0))|string, "lead": ds.status("failed", "icon")},
+          {"key": "steps", "label": "Agent steps", "value": run["items"]|sum(attribute="steps")|string},
+          {"key": "duration", "label": "Duration", "value": run.duration|dur if run.duration else None, "aside": ("vs " ~ (((prev.finished_at or 0) - (prev.started_at or 0))|dur) ~ " last time") if prev and prev.started_at and prev.finished_at else None},
+          {"key": "cost", "label": "AI cost", "value": run.cost_usd|money},
+        ], "Run at a glance") }}
+        {%- endif %}
+        {%- if run.error %}{{ ds.alert("warning", run.error) }}{% endif %}
+      </div>
+    {% endcall %}
+    <div class="dashboard-scroll relative min-h-0 flex-1 overflow-y-auto">
+      <table class="w-full border-collapse text-left text-qa-sm text-qa-ink table-fixed {{ 'min-w-[520px]' if narrow else 'min-w-[760px]' }}" aria-label="Executions">
+        <thead class="bg-qa-surface-2 sticky top-0 z-10 [&_th]:shadow-[inset_0_-1px_0_var(--qa-line)]">
+          <tr>
+            <th scope="col" class="h-8 border-b border-qa-line text-xs font-medium text-qa-ink-2 w-10 px-1"><span class="sr-only">Status</span></th>
+            <th scope="col" class="h-8 border-b border-qa-line px-3 text-xs font-medium text-qa-ink-2">Execution</th>
+            {%- if not narrow %}<th scope="col" class="h-8 border-b border-qa-line px-3 text-xs font-medium text-qa-ink-2 w-[34%]">Verdict</th>{% endif %}
+            <th scope="col" class="h-8 border-b border-qa-line px-3 text-xs font-medium text-qa-ink-2 w-[72px] text-right">Steps</th>
+            <th scope="col" class="h-8 border-b border-qa-line px-3 text-xs font-medium text-qa-ink-2 w-[96px] text-right">Duration</th>
+            {%- if not show_live %}<th scope="col" class="h-8 border-b border-qa-line px-3 text-xs font-medium text-qa-ink-2 w-[84px] text-right">Evidence</th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {%- for it in run["items"] %}
+          {%- set sel = open_exec and open_exec.position == it.position -%}
+          <tr data-pos="{{ it.position }}" data-href="{{ base }}?exec={{ it.position }}" tabindex="0" role="link" class="h-[50px] border-b border-qa-line transition-colors duration-150 last:border-b-0 cursor-pointer {{ 'bg-qa-selected [&>*:first-child]:shadow-[inset_2px_0_0_0_var(--qa-indicator)]' if sel else 'hover:bg-qa-hover' }}">
+            <td class="py-1.5 align-middle w-10 px-1 text-center" data-cell="status" data-kind="{{ it.kind }}">{{ ds.status(it.kind, "gutter") }}</td>
+            <td class="px-3 py-1.5 align-middle overflow-hidden">
+              {{ ds.stacked(ds.entity("play", run.id|ref ~ " #" ~ it.position, base ~ "?exec=" ~ it.position, it.kind, mono=True), ds.entity("case", it.title, ("/app/p/" ~ p.id ~ "/cases?case=" ~ it.case_id) if it.case_id else None, cls="font-normal text-qa-ink-2")) }}
+            </td>
+            {%- if not narrow %}
+            <td class="px-3 py-1.5 align-middle overflow-hidden"><span class="line-clamp-2 text-xs leading-snug {{ 'text-qa-fail' if it.kind in ('failed', 'error') else 'text-qa-ink-2' }}" title="{{ it.verdict }}">{{ it.verdict or ("Running…" if it.kind == "running" else "—") }}</span></td>
+            {%- endif %}
+            <td class="px-3 py-1.5 align-middle text-right tabular-nums text-xs text-qa-ink-2" data-cell="steps">{{ it.steps or "—" }}</td>
+            <td class="px-3 py-1.5 align-middle text-right tabular-nums text-xs text-qa-ink-2" data-cell="duration">{{ it.duration_s|dur if it.duration_s else "—" }}</td>
+            {%- if not show_live %}
+            <td class="px-3 py-1.5 align-middle text-right" onclick="event.stopPropagation()">
+              <span class="inline-flex items-center gap-0.5">
+                {% if it.video %}{{ ds.icon_button("video", "Recording", "sm", href=it.video, attrs='target="_blank" rel="noopener"') }}{% endif %}
+                {% if it.report %}{{ ds.icon_button("file-text", "Report", "sm", href=it.report) }}{% endif %}
+              </span>
+            </td>
+            {%- endif %}
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {%- if show_live %}
+  {#- Live device: the phone screen streams from /runs/{id}/api/frame.jpg, progress from /runs/{id}/api/state. #}
+  <section aria-label="Live device" data-live data-run="{{ run.id }}" data-finished="{{ '0' if live else '1' }}" class="qa-live flex min-h-0 min-w-0 flex-1 flex-col border-l border-qa-line bg-qa-surface">
+    <div class="flex h-13 shrink-0 items-center gap-2 border-b border-qa-line px-4">
+      <span data-live-badge class="qa-live-badge {{ 'is-on' if live else '' }}"><i></i><span>{{ "Live" if live else "Finished" }}</span></span>
+      <h2 class="min-w-0 flex-1 truncate text-qa-base font-semibold">{{ ds.entity("smartphone", run.device) }}</h2>
+      <span class="text-xs tabular-nums text-qa-ink-3" data-live-age></span>
+      {{ ds.icon_button("external-link", "Step-by-step replay in a new tab", "sm", href="/runs/" ~ run.id ~ "/", attrs='target="_blank" rel="noopener"') }}
+      {{ ds.icon_button("x", "Hide screen", "sm", href=base) }}
+    </div>
+    <div class="qa-live-body dashboard-scroll">
+      <div class="qa-live-phone">
+        <div class="qa-phone">
+          <img data-live-frame alt="Screen of the device under test" hidden>
+          <div data-live-noframe class="qa-phone-empty">{{ icon("loader", "h-5 w-5 animate-spin") if live else icon("smartphone", "h-5 w-5") }}<span>{{ "Waiting for the device…" if live else "No screen was recorded" }}</span></div>
+        </div>
+      </div>
+      <div class="qa-live-side">
+        <div class="rounded-qa-lg border border-qa-line bg-qa-surface-2 px-3 py-2.5">
+          <div class="text-xs text-qa-ink-3" data-live-phase>{{ "Preparing the device…" if live else "Run finished" }}</div>
+          <div class="mt-0.5 truncate text-qa-sm font-semibold" data-live-test></div>
+          <div class="mt-1 flex flex-wrap gap-x-3 text-xs tabular-nums text-qa-ink-2" data-live-stats></div>
+        </div>
+        <div>
+          <div class="mb-1.5 flex items-center justify-between text-xs font-medium text-qa-ink-2"><span>Agent steps</span><span class="text-qa-ink-3" data-live-count></span></div>
+          <ol class="qa-live-steps" data-live-steps><li class="qa-live-step-empty">No steps yet</li></ol>
+        </div>
+      </div>
+    </div>
+  </section>
+  {%- for k in ["pending", "queued", "running", "passed", "failed", "error", "skipped", "aborted"] %}
+  <template data-status-tpl="{{ k }}">{{ ds.status(k, "gutter") }}</template>
+  {%- endfor %}
+  {%- endif %}
+
+  {%- if open_exec %}
+  {%- set it = open_exec %}
+  <section aria-label="Evidence" class="flex min-h-0 min-w-0 flex-col bg-qa-surface flex-1 border-l border-qa-line lg:shrink lg:grow-0 lg:basis-[620px]">
+    <div class="flex h-13 shrink-0 items-center gap-2 border-b border-qa-line px-4">
+      {{ ds.status(it.kind, "icon") }}
+      <h2 class="min-w-0 flex-1 truncate text-qa-base font-semibold"><span class="tabular-nums text-qa-ink-3">#{{ it.position }}</span> {{ it.title }}</h2>
+      {% if it.report %}{{ ds.icon_button("external-link", "Open the full report", "sm", href=it.report) }}{% endif %}
+      {{ ds.icon_button("x", "Close", "sm", href=base) }}
+    </div>
+    <div class="dashboard-scroll flex min-h-0 flex-1 flex-col overflow-y-auto" data-tabset>
+      <div class="border-b border-qa-line px-4 py-3">
+        <div class="flex items-center gap-2">{{ ds.status(it.kind, "badge") }}<span class="text-xs text-qa-ink-3">{{ it.steps }} steps · {{ it.duration_s|dur if it.duration_s else "—" }} · {{ it.cost_usd|money }}</span></div>
+        {% if it.verdict and not it.report %}<p class="mt-2 whitespace-pre-wrap text-qa-sm leading-relaxed {{ 'text-qa-fail' if it.kind in ('failed', 'error') else 'text-qa-ink' }}">{{ it.verdict }}</p>{% endif %}
+      </div>
+      <div class="px-2"><div role="tablist" class="flex h-9 max-w-full items-stretch gap-1 overflow-x-auto border-b border-qa-line no-scrollbar">
+        {%- for key, label, ok in [("report", "Report", it.report), ("video", "Recording", it.video)] %}
+        <button type="button" role="tab" data-tab="{{ key }}" aria-selected="{{ 'true' if loop.first else 'false' }}" {% if not ok %}disabled{% endif %} class="qa-tab relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap px-2 text-qa-sm font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50">{{ label }}</button>
+        {%- endfor %}
+      </div></div>
+      <div data-panel="report" class="min-h-0 flex-1">
+        {%- if it.report %}<iframe src="{{ it.report }}?embed=1" title="Report of {{ it.title }}" class="h-full min-h-[70vh] w-full border-0 bg-qa-surface"></iframe>
+        {%- else %}{{ ds.empty_state("file-text", "No report yet", "The report is written when the execution ends.", "sm") }}{% endif %}
+      </div>
+      <div data-panel="video" hidden class="min-h-0 flex-1 p-4">
+        {%- if it.video %}<div class="mb-2 flex justify-end">{{ ds.button("Enlarge", "maximize-2", href=it.video, attrs='data-view="video" data-view-title="Recording · #' ~ it.position ~ ' ' ~ (it.title|string|replace('"', '')|replace('<', '')|replace('&', 'and')) ~ '"') }}</div><video src="{{ it.video }}" controls controlslist="nofullscreen nodownload" disablepictureinpicture preload="metadata" class="mx-auto max-h-[75vh] rounded-qa-lg border border-qa-line bg-black"></video>
+        {%- else %}{{ ds.empty_state("video", "No recording", "This execution has no recording.", "sm") }}{% endif %}
+      </div>
+    </div>
+  </section>
+  {%- endif %}
+</div>
+{% endblock %}
+{% block dialogs %}{{ dlg.run_dialog(p, l_suites, l_cases, l_apks) }}{% endblock %}

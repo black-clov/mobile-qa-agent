@@ -14,3 +14,9 @@ apps/*.apk
 
 # Dashboard database and uploaded APKs
 mqa_data/
+
+# Private Qalion UI kit (proprietary stylesheet, fonts, logo, icon set): never commit
+src/mqa/dashboard/qalion/qalion.css
+src/mqa/dashboard/qalion/fonts/
+src/mqa/dashboard/qalion/logo_black.svg
+src/mqa/dashboard/qalion/icons.json

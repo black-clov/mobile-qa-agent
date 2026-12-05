@@ -1,0 +1,23 @@
+# mqa dashboard: docker compose up -d --build   ->   http://127.0.0.1:8010
+services:
+  dashboard:
+    build: .
+    image: mqa-dashboard
+    container_name: mqa-dashboard
+    restart: unless-stopped
+    env_file:
+      - .env                      # read by Docker, never copied into the image
+    ports:
+      - "127.0.0.1:8010:8010"     # this PC only: the dashboard has no login
+    volumes:
+      - ./mqa_data:/app/mqa_data  # database + uploaded APKs
+      - ./runs:/app/runs          # screenshots, videos, reports
+      - ./suites:/app/suites
+      - ./apps:/app/apps
+      - ./src:/app/src            # code changes apply after: docker compose restart
+    environment:
+      # Local device mode: use the host's adb server, which sees the Android Studio emulator.
+      # Start the emulator (or just `adb start-server`) on the host first. Cloud mode keeps the container's own adb.
+      MQA_LOCAL_ADB_SERVER: "host.docker.internal:5037"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

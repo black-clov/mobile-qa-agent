@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{%- import "_ds.html" as ds with context -%}
+{%- import "_dialogs.html" as dlg with context -%}
+{% block title %}Test Plans{% endblock %}
+{% block crumbs %}
+<span class="shrink-0 select-none px-0.5 text-qa-line-strong max-md:hidden" aria-hidden="true">/</span>
+<span aria-current="page" class="inline-flex min-w-0 shrink items-center gap-1.5 truncate rounded-qa-md px-1.5 py-[3px] text-qa-ink font-medium">{{ icon("plan", "h-3.5 w-3.5 shrink-0 text-qa-ink-3") }}<span class="min-w-0 truncate">Test Plans</span></span>
+{% endblock %}
+
+{% block page %}
+<div class="flex min-h-0 flex-1 overflow-hidden bg-qa-surface flex-col" style="font-family: var(--font-platform)">
+  {%- set actions %}{{ ds.button("New plan", "plus", "primary", href="/app/p/" ~ p.id ~ "/plans/new") }}{% endset %}
+  {% call ds.page_header("Test plans", actions=actions) %}
+    {%- if plans %}
+    {{ ds.kpi_strip([
+      {"key": "plans", "label": "Plans", "value": kpis.plans|string},
+      {"key": "coverage", "label": "Cases in a plan", "tip": "Share of the project's test cases that at least one plan runs", "value": (kpis.coverage|string ~ "%") if kpis.coverage is not none else None, "aside": kpis.covered|string ~ " of " ~ kpis.all_cases|string},
+      {"key": "passing", "label": "Passing plans", "tip": "Plans whose last run passed", "value": kpis.passing|string, "lead": ds.status("passed", "icon")},
+      {"key": "failing", "label": "Failing plans", "value": kpis.failing|string if kpis.failing else None, "lead": ds.status("failed", "icon")},
+      {"key": "never", "label": "Never run", "value": kpis.never|string if kpis.never else None, "lead": ds.status("pending", "icon")},
+      {"key": "last", "label": "Last run", "value": (kpis.last_at|ago) if kpis.last_at else None},
+    ], "Plans at a glance") }}
+    {%- endif %}
+  {% endcall %}
+  {%- if plans %}{{ ds.toolbar("Search plans", "plans", plans|length) }}{% endif %}
+  <div class="dashboard-scroll relative min-h-0 flex-1 overflow-y-auto">
+    {%- if not plans %}
+      {% call ds.empty_state("plan", "No test plans yet", "A plan is an ordered set of test cases you run together: a smoke check, a full regression.") %}
+        {{ ds.button("New plan", "plus", "primary", href="/app/p/" ~ p.id ~ "/plans/new") }}
+      {% endcall %}
+    {%- else %}
+    <div class="w-full min-w-0 overflow-x-auto">
+    <table class="w-full border-collapse text-left text-qa-sm text-qa-ink table-fixed min-w-[760px]" aria-label="Test plans">
+      <thead class="bg-qa-surface-2 sticky top-0 z-10 [&_th]:shadow-[inset_0_-1px_0_var(--qa-line)]">
+        <tr>
+          <th scope="col" class="h-8 border-b border-qa-line text-xs font-medium text-qa-ink-2 w-9 pl-3 pr-0">{{ ds.checkbox(label="Select all", attrs='data-select-all="plans"') }}</th>
+          <th scope="col" class="h-8 border-b border-qa-line px-3 text-xs font-medium text-qa-ink-2">Plan</th>
+          <th scope="col" class="h-8 border-b border-qa-line px-3 text-xs font-medium text-qa-ink-2 w-[184px]">Schedule</th>
+          <th scope="col" class="h-8 border-b border-qa-line px-3 text-xs font-medium text-qa-ink-2 w-[160px]">Last runs</th>
+          <th scope="col" class="h-8 border-b border-qa-line px-3 text-xs font-medium text-qa-ink-2 w-[124px] text-right">Pass rate</th>
+          <th scope="col" class="h-8 border-b border-qa-line px-3 text-xs font-medium text-qa-ink-2 w-[148px] text-right">Last run</th>
+          <th scope="col" class="h-8 border-b border-qa-line w-10 px-1"><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody data-rows="plans">
+        {%- for s in plans %}
+        <tr data-row data-href="/app/plans/{{ s.id }}" data-text="{{ (s.name ~ ' ' ~ s.description)|lower }}" tabindex="0" role="link" class="h-[50px] border-b border-qa-line transition-colors duration-150 last:border-b-0 group cursor-pointer hover:bg-qa-hover">
+          <td class="px-3 py-1.5 align-middle w-9 pl-3 pr-0">{{ ds.checkbox(label="Select " ~ s.name, attrs='data-select="plans" value="' ~ s.id ~ '"') }}</td>
+          <td class="px-3 py-1.5 align-middle overflow-hidden">
+            {{ ds.stacked(ds.entity("plan", s.name, "/app/plans/" ~ s.id), ds.entity("case", (s.cases|length|string) ~ (" case" if s.cases|length == 1 else " cases")), s.description or None) }}
+          </td>
+          <td class="px-3 py-1.5 align-middle text-xs"><span class="inline-flex items-center gap-1.5 text-qa-ink-3">{{ icon("calendar-clock", "h-3.5 w-3.5") }}Not scheduled</span></td>
+          <td class="px-3 py-1.5 align-middle">
+            {%- if s.timeline %}
+            <span class="inline-flex items-center gap-[3px]" aria-label="Last runs">
+              {%- for r in s.timeline %}<a href="/app/runs/{{ r.id }}" onclick="event.stopPropagation()" data-tip="{{ r.id|ref }} · {{ STATUS[r.kind][4] }} · {{ r.created_at|ago }}" class="inline-grid h-5 w-3 place-items-center rounded-[3px] hover:bg-qa-hover"><i class="block h-3.5 w-1.5 rounded-full {{ STATUS[r.kind][3] }}{% if r.kind == 'running' %} qa-breathe{% endif %}"></i></a>{% endfor -%}
+            </span>
+            {%- else %}<span class="text-xs text-qa-ink-3">Never run</span>{% endif %}
+          </td>
+          <td class="px-3 py-1.5 align-middle text-right text-xs">
+            {%- if s.rate is not none %}<span class="tabular-nums {{ 'text-qa-ok' if s.rate == 100 else 'text-qa-ink' if s.rate >= 80 else 'text-qa-fail' }} font-medium">{{ s.rate }}%</span><span class="block text-qa-2xs tabular-nums text-qa-ink-3">{{ s.last_run.passed }} / {{ s.last_run.total }}</span>
+            {%- else %}<span class="text-qa-ink-3">—</span>{% endif %}
+          </td>
+          <td class="px-3 py-1.5 align-middle text-right">
+            {%- if s.last_run %}<span class="flex flex-col items-end gap-0.5"><span class="inline-flex items-center gap-1.5 text-xs text-qa-ink-2">{{ ds.status(s.last_run.kind, "icon") }}{{ s.last_run.created_at|ago }}</span><span class="text-qa-2xs tabular-nums text-qa-ink-3">{{ s.last_run.id|ref }} · {{ s.last_run.duration|dur }}</span></span>
+            {%- else %}<span class="text-xs text-qa-ink-3">—</span>{% endif %}
+          </td>
+          <td class="py-1.5 align-middle text-right relative px-1" onclick="event.stopPropagation()">
+            <span class="pointer-events-none absolute inset-y-0 right-10 flex items-center gap-0.5 bg-qa-hover pl-2 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100">
+              {{ ds.icon_button("play", "Run plan", "sm", attrs='data-dialog-open="run-dialog" data-run-target="suite:' ~ s.id ~ '"') }}
+              {{ ds.icon_button("calendar-clock", "Schedule", "sm", static=True) }}
+              {{ ds.icon_button("pencil", "Edit", "sm", href="/app/plans/" ~ s.id ~ "/edit") }}
+            </span>
+            {{ ds.row_menu([
+              ("Open plan", "eye", "href", "/app/plans/" ~ s.id),
+              ("Edit", "pencil", "href", "/app/plans/" ~ s.id ~ "/edit"),
+              ("Duplicate", "copy", "static", ""),
+              "separator",
+              ("Delete", "trash", "post", "/suites/" ~ s.id ~ "/delete", True, "Delete the plan “" ~ s.name ~ "”? Its cases and past runs stay."),
+            ], next=here) }}
+          </td>
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+    </div>
+    {%- endif %}
+  </div>
+</div>
+{% endblock %}
+{% block dialogs %}{{ dlg.run_dialog(p, l_suites, l_cases, l_apks) }}{% endblock %}

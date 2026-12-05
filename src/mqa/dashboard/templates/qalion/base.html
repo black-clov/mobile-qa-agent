@@ -1,0 +1,144 @@
+{%- import "_ds.html" as ds with context -%}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Qalion{% endblock %} · {{ p.name if p else "Qalion" }}</title>
+<script>(function(){try{var m=localStorage.getItem("qa_theme")||"system";var d=m==="dark"||(m==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.classList.add("dark");if(localStorage.getItem("sidebar_collapsed")==="1")document.documentElement.classList.add("qa-rail-collapsed")}catch(e){}})();</script>
+<link rel="stylesheet" href="/qalion/qalion.css?v={{ asset_v() if asset_v is defined else 0 }}">
+<link rel="stylesheet" href="/qalion/mqa.css?v={{ asset_v() if asset_v is defined else 0 }}">
+<link rel="icon" href="/qalion/logo_black.svg">
+</head>
+<body class="platform-font">
+<div class="qa-app dashboard-typography flex h-dvh w-full overflow-y-hidden overflow-x-visible bg-qa-surface text-qa-ink" style="font-family: var(--font-platform)">
+  <a href="#main-content" class="{{ ds.BUTTON_BASE }} {{ ds.BUTTON_SIZE.md }} {{ ds.BUTTON_VARIANT.primary }} fixed left-3 top-3 z-[180] -translate-y-[200%] focus:translate-y-0">Skip to content</a>
+
+  {#- ═══════════ Sidebar (components/Sidebar.jsx) ═══════════ #}
+  <aside id="app-sidebar" aria-label="Navigation" class="qa-chrome qa-sidebar relative z-[155] flex h-[100dvh] shrink-0 flex-col gap-0.5 overflow-visible border-r border-qa-line bg-qa-chrome px-2 py-3 text-qa-ink">
+    <div class="-mx-2 -mt-3 mb-1.5 flex h-13 shrink-0 items-center border-b border-qa-line px-2">
+      <div class="group/brand relative flex h-8 w-full shrink-0 items-center gap-0.5 pl-[9px]">
+        <a href="/app" aria-label="Qalion" class="qa-brand mr-auto flex min-w-0 items-center gap-2 rounded-qa-md no-underline">
+          <span class="inline-grid h-[22px] w-[22px] shrink-0 place-items-center rounded-[6px] bg-qa-accent" aria-hidden="true"><img src="/qalion/logo_black.svg" alt="" class="h-3.5 w-3.5 object-contain"></span>
+          <span class="qa-rail-label select-none translate-y-px font-ego text-[15px] font-normal leading-none tracking-tight text-qa-ink">QALION</span>
+        </a>
+        <span class="qa-rail-expand absolute left-1 top-0 flex opacity-0 transition-opacity duration-150 group-hover/brand:opacity-100">
+          {{ ds.icon_button("panel-left-open", "Expand sidebar (Ctrl+B)", cls="bg-qa-chrome", attrs='data-rail-toggle') }}
+        </span>
+        <span class="qa-rail-label flex items-center gap-0.5">
+          {{ ds.icon_button("search", "Search (Ctrl+K)", static=True) }}
+          {{ ds.icon_button("panel-left-close", "Collapse sidebar (Ctrl+B)", attrs='data-rail-toggle') }}
+        </span>
+      </div>
+    </div>
+
+    <nav class="qa-rail-scroll -mx-2 flex min-h-0 flex-1 flex-col gap-px overflow-y-auto overflow-x-hidden px-2 no-scrollbar">
+      {%- for key, label, ic, live in NAV_PRIMARY %}
+      {%- set active = section == key -%}
+      {%- set href = ("/app/p/" ~ p.id ~ "/" ~ key) if (live and p) else None -%}
+      <a {% if href %}href="{{ href }}"{% else %}href="#" data-static="{{ label }}"{% endif %} {% if active %}aria-current="page"{% endif %} data-tip-rail="{{ label }}"
+         class="relative flex min-h-8 w-full cursor-pointer items-center gap-2.5 rounded-qa-md px-3 text-left text-qa-sm font-normal no-underline transition-colors duration-150 ease-out pointer-coarse:min-h-11 {{ 'bg-qa-chrome-selected text-qa-ink' if active else 'text-qa-ink-2 hover:bg-qa-hover hover:text-qa-ink' }}">
+        {% if active %}<span class="absolute -left-2 top-2 bottom-2 w-[3px] rounded-r-[3px] bg-qa-indicator" aria-hidden="true"></span>{% endif %}
+        {{ icon(ic, "h-4 w-4 shrink-0" ~ ((" text-qa-ai" if key == "copilot" else " text-qa-accent-ink") if active else "")) }}
+        <span class="qa-rail-label min-w-0 flex-1 truncate">{{ label }}</span>
+      </a>
+      {%- endfor %}
+      <div class="qa-rail-sep mx-2 my-2 h-px shrink-0 bg-qa-line" role="separator"></div>
+      <button type="button" data-materials-toggle aria-expanded="true" class="qa-rail-label flex h-7 shrink-0 items-center px-3 text-xs text-qa-ink-3 mt-3 w-full cursor-pointer gap-1 rounded-qa-md transition-colors duration-150 hover:text-qa-ink-2">
+        <span class="flex-1 text-left">Materials</span>{{ icon("chevron-right", "qa-materials-chevron h-3.5 w-3.5 shrink-0 rotate-90 transition-transform duration-150") }}
+      </button>
+      <div class="qa-materials -mx-2 flex shrink-0 flex-col gap-px overflow-hidden px-2">
+        {%- for key, label, ic in NAV_MATERIALS %}
+        <a href="#" data-static="{{ label }}" data-tip-rail="{{ label }}" class="relative flex min-h-8 w-full cursor-pointer items-center gap-2.5 rounded-qa-md px-3 text-left text-qa-sm font-normal no-underline transition-colors duration-150 ease-out text-qa-ink-2 hover:bg-qa-hover hover:text-qa-ink">
+          {{ icon(ic, "h-4 w-4 shrink-0") }}<span class="qa-rail-label min-w-0 flex-1 truncate">{{ label }}</span>
+        </a>
+        {%- endfor %}
+      </div>
+    </nav>
+
+    {#- Project switcher (bottom of the rail; opens upward) #}
+    <div class="-mx-2 mt-2 shrink-0 border-t border-qa-line px-2 pt-2">
+      <div class="relative" data-menu>
+        <button type="button" data-menu-trigger aria-haspopup="menu" aria-label="Switch project: {{ p.name if p else 'Select a project' }}" data-tip-rail="{{ p.name if p else 'Select a project' }}"
+                class="{{ ds.FIELD_BOX }} qa-switcher flex h-8 cursor-pointer items-center gap-2 pl-[9px] pr-2 text-left pointer-coarse:h-11">
+          <span class="inline-grid h-5 w-5 shrink-0 place-items-center text-qa-ink-2" aria-hidden="true">{{ icon("box", "h-4 w-4") }}</span>
+          <span class="qa-rail-label min-w-0 flex-1 truncate text-qa-ink">{{ p.name if p else "Select a project" }}</span>
+          <span class="qa-rail-label">{{ icon("chevrons-up-down", "h-3.5 w-3.5 shrink-0 text-qa-ink-3") }}</span>
+        </button>
+        <div role="menu" data-menu-panel hidden class="{{ ds.POPOVER_PANEL }} absolute bottom-full left-0 z-[10000] mb-1 w-full min-w-56 p-1">
+          <div class="px-2 pb-1 pt-1.5 text-xs font-medium text-qa-ink-3">Projects</div>
+          <div class="max-h-52 overflow-y-auto">
+            {%- for x in projects %}
+            <a role="menuitemradio" aria-checked="{{ 'true' if p and x.id == p.id else 'false' }}" href="/app/p/{{ x.id }}/{{ section if section in ('cases', 'plans', 'runs') else 'cases' }}" class="{{ ds.MENU_ITEM }} no-underline {{ 'bg-qa-selected' if p and x.id == p.id else '' }}">
+              {{ icon("box", "h-3.5 w-3.5 shrink-0 opacity-80") }}<span class="min-w-0 flex-1 truncate font-medium" title="{{ x.name }}">{{ x.name }}</span>
+              {% if p and x.id == p.id %}{{ icon("check", "h-3.5 w-3.5 shrink-0 text-qa-accent-ink") }}{% endif %}
+            </a>
+            {%- else %}
+            <p class="px-3 py-4 text-center text-xs text-qa-ink-3">No projects yet</p>
+            {%- endfor %}
+          </div>
+          <div class="-mx-1 my-1 h-px bg-qa-line"></div>
+          <a href="/app/projects" class="{{ ds.MENU_ITEM }} no-underline">{{ icon("folder-open", "h-3.5 w-3.5 shrink-0 opacity-80") }}<span class="font-medium">All projects…</span></a>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="flex flex-1 min-w-0 flex-col overflow-hidden bg-qa-surface">
+    {#- ═══════════ Top bar (components/DashboardHeader.jsx) ═══════════ #}
+    <header class="qa-chrome sticky top-0 z-160 relative flex h-13 shrink-0 items-center gap-1.5 border-b border-qa-line bg-qa-header pl-2 pr-3 md:pl-4">
+      <div class="flex min-w-0 flex-1 items-center">
+        <nav aria-label="Breadcrumb" class="flex min-w-0 items-center gap-0.5 whitespace-nowrap text-qa-sm">
+          {%- if p %}
+          <a href="/app/p/{{ p.id }}/cases" title="{{ p.name }}" class="inline-flex items-center gap-1.5 min-w-10 truncate rounded-qa-md px-1.5 py-[3px] no-underline transition-colors duration-150 hover:bg-qa-hover hover:text-qa-ink text-qa-ink-3 max-w-50 shrink-[3] max-md:hidden">
+            {{ icon("folder-kanban", "h-3.5 w-3.5 shrink-0 text-qa-ink-3") }}<span class="min-w-0 truncate">{{ p.name }}</span>
+          </a>
+          {%- endif %}
+          {%- block crumbs %}{% endblock %}
+        </nav>
+      </div>
+      <div class="flex shrink-0 items-center gap-1.5">
+        {{ ds.button("Tunnel · Off", "plug", static=True, cls="aria-expanded:bg-qa-hover aria-expanded:text-qa-ink max-lg:[&>span]:hidden") }}
+        {%- set n_run = running|length %}
+        <a href="{{ '/app/runs/' ~ running[0].id ~ '/live' if running else '#' }}" {% if not running %}data-static="Parallel sessions"{% endif %} data-tip="{{ n_run }} of 1 device sessions in use"
+           class="{{ ds.BUTTON_BASE }} {{ ds.BUTTON_SIZE.sm }} {{ ds.BUTTON_VARIANT.secondary }} gap-2 {{ 'border-qa-accent-selected bg-qa-accent-soft hover:bg-qa-accent-selected' if n_run else '' }}">
+          <svg viewBox="0 0 18 18" fill="none" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 {{ 'qa-pulse' if n_run else '' }}">
+            <circle cx="9" cy="9" r="7" stroke="currentColor" stroke-width="2" class="text-qa-line-strong"></circle>
+            {% if n_run %}<circle cx="9" cy="9" r="7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="44 44" transform="rotate(-90 9 9)" class="text-qa-accent-ink"></circle>{% endif %}
+            <circle cx="9" cy="9" r="2" class="{{ 'qa-running-dot fill-qa-accent' if n_run else 'fill-qa-ink-3' }}"></circle>
+          </svg>
+          <span class="text-xs font-medium tabular-nums"><span class="{{ 'text-qa-accent-ink' if n_run else 'text-qa-ink-2' }}">{{ [n_run, 1]|min }}</span><span class="mx-0.5 text-qa-ink-3">/</span><span class="text-qa-ink-3">1</span></span>
+        </a>
+        <span class="mx-1 h-[18px] w-px shrink-0 bg-qa-line max-md:hidden" aria-hidden="true"></span>
+        <span class="flex max-sm:hidden">{{ ds.icon_button("monitor", "Appearance: System", attrs='data-theme-toggle') }}</span>
+        {{ ds.icon_button("bell", "Notifications", static=True) }}
+        <button type="button" aria-label="Account" data-static="Account" class="inline-grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-qa-md text-qa-ink-3 transition-colors duration-150 hover:bg-qa-hover hover:text-qa-ink">
+          <span class="inline-grid h-6 w-6 shrink-0 place-items-center overflow-hidden rounded-full border border-qa-line bg-qa-surface-2 text-qa-3xs font-semibold text-qa-ink-2 ring-2 ring-qa-accent">QA</span>
+        </button>
+      </div>
+    </header>
+
+    <main id="main-content" tabindex="-1" class="dashboard-scroll outline-none flex flex-1 min-h-0 min-w-0 flex-col overflow-y-auto overflow-x-hidden bg-qa-surface p-0">
+      <div class="flex flex-1 min-h-full w-full min-w-0 flex-col">
+        {% block page %}{% endblock %}
+      </div>
+    </main>
+  </div>
+</div>
+
+{#- The Qalion AI launcher (static in mqa). #}
+<button type="button" data-static="Qalion AI" aria-label="Qalion AI" class="fixed bottom-5 right-5 z-[9998] inline-grid h-11 w-11 cursor-pointer place-items-center rounded-full bg-qa-accent text-qa-on-accent shadow-qa-pop transition-transform duration-150 hover:scale-105">{{ icon("copilot", "h-5 w-5") }}</button>
+
+{#- Toasts #}
+<div id="qa-toasts" class="pointer-events-none fixed bottom-5 left-1/2 z-[10003] flex w-[360px] max-w-[calc(100vw-24px)] -translate-x-1/2 flex-col gap-2" aria-live="polite">
+  {%- if msg %}<div class="{{ ds.POPOVER_PANEL }} pointer-events-auto flex w-full items-start gap-2.5 px-3 py-2.5 qa-toast-in" data-autohide>{{ icon("circle-check", "mt-0.5 h-4 w-4 shrink-0 text-qa-ok") }}<div class="min-w-0 flex-1"><p class="text-qa-sm font-medium text-qa-ink">{{ msg }}</p></div></div>{% endif %}
+  {%- if err %}<div class="{{ ds.POPOVER_PANEL }} pointer-events-auto flex w-full items-start gap-2.5 px-3 py-2.5 qa-toast-in">{{ icon("circle-alert", "mt-0.5 h-4 w-4 shrink-0 text-qa-fail") }}<div class="min-w-0 flex-1"><p class="text-qa-sm font-medium text-qa-ink">Something went wrong</p><p class="wrap-break-word text-qa-sm text-qa-ink-2">{{ err }}</p></div><button type="button" data-dismiss class="inline-grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-qa-sm text-qa-ink-3 hover:bg-qa-hover">{{ icon("x", "h-3.5 w-3.5") }}</button></div>{% endif %}
+</div>
+<template id="qa-toast-static"><div class="{{ ds.POPOVER_PANEL }} pointer-events-auto flex w-full items-start gap-2.5 px-3 py-2.5 qa-toast-in" data-autohide>{{ icon("info", "mt-0.5 h-4 w-4 shrink-0 text-qa-ink-2") }}<div class="min-w-0 flex-1"><p class="text-qa-sm font-medium text-qa-ink" data-title></p><p class="text-qa-sm text-qa-ink-2">Not available in the mobile QA build. Only Test Cases, Test Plans and Test Runs are live.</p></div></div></template>
+
+{%- block dialogs %}{% endblock %}
+<div id="qa-tip" role="tooltip" hidden class="pointer-events-none fixed z-[10002] max-w-64 rounded-qa-md bg-qa-tooltip px-2 py-1 text-xs text-qa-on-tooltip shadow-qa-pop"></div>
+<script src="/qalion/mqa.js?v={{ asset_v() if asset_v is defined else 0 }}"></script>
+{%- block scripts %}{% endblock %}
+</body>
+</html>

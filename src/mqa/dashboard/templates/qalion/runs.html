@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{%- import "_ds.html" as ds with context -%}
+{%- import "_dialogs.html" as dlg with context -%}
+{%- import "_runs_table.html" as rt with context -%}
+{% block title %}Test Runs{% endblock %}
+{% block crumbs %}
+<span class="shrink-0 select-none px-0.5 text-qa-line-strong max-md:hidden" aria-hidden="true">/</span>
+<span aria-current="page" class="inline-flex min-w-0 shrink items-center gap-1.5 truncate rounded-qa-md px-1.5 py-[3px] text-qa-ink font-medium">{{ icon("run", "h-3.5 w-3.5 shrink-0 text-qa-ink-3") }}<span class="min-w-0 truncate">Test Runs</span></span>
+{% endblock %}
+
+{% block page %}
+{%- set base = "/app/p/" ~ p.id ~ "/runs" -%}
+{%- set view_q = ("view=" ~ view ~ "&") if view != "all" else "" -%}
+<div class="flex min-h-0 flex-1 flex-col overflow-y-auto bg-qa-surface dashboard-scroll" style="font-family: var(--font-platform)" {% if kpis.running %}data-autorefresh="6"{% endif %}>
+  {%- set actions %}
+    {{ ds.button("Run plan", "play", "primary", attrs='data-dialog-open="run-dialog"') }}
+    {{ ds.button("Compare runs", "git-compare", static=True, cls="hidden sm:inline-flex") }}
+  {% endset %}
+  {% call ds.page_header("Test runs", actions=actions, tabs=tabs if total else None, tab_value=view) %}
+    {%- if total %}
+    {{ ds.kpi_strip([
+      {"key": "runs7", "label": "Runs, last 7 days", "value": kpis.week|string, "bars": {"days": kpis.days, "top": kpis.top, "selected": day, "href": base ~ "?" ~ view_q ~ "day="}},
+      {"key": "rate", "label": "Pass rate", "tip": "Finished runs of the last 30 days that passed", "value": (kpis.rate|string ~ "%") if kpis.rate is not none else None, "aside": "30 days"},
+      {"key": "attention", "label": "Needs attention", "tip": "Runs that failed or ended in error", "value": kpis.attention|string, "lead": ds.status("failed", "icon") if kpis.attention else None, "href": base if view == "attention" else base ~ "?view=attention", "selected": view == "attention"},
+      {"key": "running", "label": "Running now", "value": kpis.running|string if kpis.running else None, "lead": ds.status("running", "icon")},
+      {"key": "median", "label": "Median run, 30 days", "value": (kpis.median|dur) if kpis.median else None, "aside": ("p95 " ~ (kpis.p95|dur)) if kpis.p95 else None},
+      {"key": "cost", "label": "AI cost, 30 days", "tip": "LLM spend of the runs (tokens)", "value": kpis.cost|money if kpis.cost else None},
+    ], "Runs at a glance") }}
+    {%- endif %}
+  {% endcall %}
+  {%- if total %}
+  {{ ds.toolbar("Search runs", "runs", runs|length if (view != "all" or day) else None, "flex-1 basis-40 md:w-60 md:flex-none",
+       right=(ds.button("Clear day", "x", "ghost", href=base ~ ("?view=" ~ view if view != "all" else "")) if day else None)) }}
+  {%- endif %}
+  <div class="relative">
+    {%- if not total %}
+      {% call ds.empty_state("run", "No runs yet", "Run a test plan or a test case on a device: its results, reports and recordings land here.") %}
+        {{ ds.button("Run tests", "play", "primary", attrs='data-dialog-open="run-dialog"') }}
+        {{ ds.button("Open test plans", "plan", href="/app/p/" ~ p.id ~ "/plans") }}
+      {% endcall %}
+    {%- elif not runs %}
+      {{ ds.empty_state("circle-check" if view == "attention" else "run", "Nothing needs attention" if view == "attention" else "No runs match", "Every recent run passed." if view == "attention" else "Try another day or view.") }}
+    {%- else %}
+      {{ rt.runs_table(runs, next=here) }}
+    {%- endif %}
+  </div>
+</div>
+{% endblock %}
+{% block dialogs %}{{ dlg.run_dialog(p, l_suites, l_cases, l_apks) }}{% endblock %}
